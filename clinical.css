@@ -1,0 +1,41 @@
+.clinical-modal{width:min(980px,calc(100% - 24px))}
+.clinical-modal form{max-height:90vh;overflow-y:auto}
+.patient-tabs{position:sticky;top:-23px;z-index:4;display:flex;gap:6px;padding:8px 0 11px;background:#fff;border-bottom:1px solid #e8eeea}
+.patient-tab{border:1px solid transparent;border-radius:8px;padding:10px 13px;background:transparent;color:#809087;font-size:11px;font-weight:600}
+.patient-tab.active{background:#edf4ef;color:#47745a;border-color:#dbe8dd}
+.patient-tab-panel{display:none;padding:17px 0 5px}
+.patient-tab-panel.active{display:block}
+.clinical-modal .modal-header{margin-bottom:9px}
+.clinical-modal .modal-footer{position:sticky;bottom:-23px;z-index:4;background:#fff;padding:13px 0 2px}
+.row-actions{display:flex;align-items:center;gap:6px}
+.row-action-button{border:0;border-radius:6px;background:#f3f7f3;color:#547760;padding:6px 8px;font-size:9px;font-weight:600}
+.row-action-delete,.button-danger{background:#fbefed;color:#a95f56}
+.row-action-delete:hover,.button-danger:hover{background:#f6e2df}
+.modal-footer .button-danger{margin-right:auto}
+.clinical-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.clinical-toolbar h3{font:700 16px Manrope,sans-serif;margin:0 0 4px;color:#344a3e}
+.clinical-toolbar p{font-size:10px;color:#89968f;margin:0}
+.clinical-record-picker{max-width:380px;margin-bottom:12px}
+.clinical-patient-summary{display:grid;grid-template-columns:1.3fr 1.2fr 1fr .8fr;gap:10px;padding:12px 14px;background:#f1f6f2;border:1px solid #e3ece5;border-radius:8px;margin-bottom:16px}
+.clinical-patient-summary>div{display:grid;gap:4px;min-width:0}
+.clinical-patient-summary span{font-size:8px;text-transform:uppercase;letter-spacing:.7px;color:#8b9b8f}
+.clinical-patient-summary b{font-size:10px;color:#455f4d;overflow-wrap:anywhere}
+.clinical-form-grid{margin-bottom:4px}
+.clinical-section{border-top:1px solid #edf1ee;padding:15px 0 3px;margin-top:12px}
+.clinical-section h4{font:700 12px Manrope,sans-serif;color:#4d6755;margin:0 0 11px}
+.clinical-tables{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.clinical-table-wrap{min-width:0;overflow:auto}
+.clinical-table-wrap>b{display:block;font-size:9px;letter-spacing:.8px;color:#7a8a80;margin:0 0 5px}
+.clinical-table{width:100%;min-width:440px;border-collapse:collapse}
+.clinical-table th{padding:7px 5px;background:#f6f8f6;color:#78877e;font-size:9px;letter-spacing:0;text-align:center}
+.clinical-table td{padding:4px;border-top:1px solid #edf1ee;text-align:center}
+.clinical-table td:first-child{min-width:0}
+.clinical-table tbody th{min-width:52px;border-top:1px solid #edf1ee}
+.clinical-table input{width:100%;min-width:52px;height:31px;border:1px solid #e1e9e3;border-radius:5px;padding:4px 5px;background:#fff;color:#405449;font-size:10px;text-align:center;outline:none}
+.clinical-table input:focus{border-color:#9bb8a4;box-shadow:0 0 0 2px #8fae971b}
+.prescription-table{min-width:580px}
+.prescription-extras{max-width:400px;margin-top:10px}
+.signature-fields{align-items:center;margin-top:10px}
+.clinical-modal .form-grid .form-field textarea{height:auto;min-height:60px;padding:9px;resize:vertical}
+@media(max-width:700px){.clinical-patient-summary{grid-template-columns:1fr 1fr}.clinical-tables{grid-template-columns:1fr}.clinical-toolbar{align-items:flex-start}.clinical-toolbar .button{padding:8px 9px}}
+@media(max-width:520px){.clinical-modal form{padding:15px}.patient-tabs{top:-15px}.patient-tab{flex:1;padding:9px 5px;font-size:9px}.clinical-toolbar{flex-direction:column}.clinical-toolbar .button{align-self:flex-start}.clinical-patient-summary{gap:9px;padding:10px}.clinical-modal .form-grid{grid-template-columns:1fr}.clinical-modal .span-2{grid-column:auto}.clinical-form-grid .span-2{grid-column:auto}}

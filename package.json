@@ -1,0 +1,13 @@
+{
+  "name": "clareza-gestao-optometrica",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gestão de pacientes, agenda e lembretes para consultório de Optometria.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

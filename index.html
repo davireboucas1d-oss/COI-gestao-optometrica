@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Clareza — Gestão Optométrica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./settings.css">
+  <link rel="stylesheet" href="./clinical.css">
+  <link rel="stylesheet" href="./auth.css">
+</head>
+<body>
+  <main class="auth-screen hidden" id="auth-screen">
+    <section class="auth-card" aria-labelledby="login-title">
+      <a class="brand auth-brand" href="#" aria-label="Clareza">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16s4.7-8 13-8 13 8 13 8-4.7 8-13 8S3 16 3 16Z"/><circle cx="16" cy="16" r="4"/></svg></span>
+        <span class="brand-copy"><b>clareza</b><small>GESTÃO OPTOMÉTRICA</small></span>
+      </a>
+      <h1 id="login-title">Acesso privado</h1>
+      <p class="subtitle">Entre com a senha administrativa da clínica.</p>
+      <form id="login-form">
+        <label class="form-field" for="login-password"><span>Senha</span><input class="input-control" id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+        <p class="auth-error" id="login-error" role="alert"></p>
+        <button class="button button-primary auth-submit" type="submit">Entrar</button>
+      </form>
+    </section>
+  </main>
+  <div class="app-shell hidden" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Clareza início">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16s4.7-8 13-8 13 8 13 8-4.7 8-13 8S3 16 3 16Z"/><circle cx="16" cy="16" r="4"/></svg></span>
+        <span class="brand-copy"><b>clareza</b><small>GESTÃO OPTOMÉTRICA</small></span>
+      </a>
+      <div class="workspace-label" id="workspace-label">CLÍNICA CLAREZA</div>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-link active" data-view="dashboard"><span class="nav-icon">⌂</span> Visão geral</button>
+        <button class="nav-link" data-view="agenda"><span class="nav-icon">▦</span> Agenda <span class="nav-count" id="nav-today-count">0</span></button>
+        <button class="nav-link" data-view="patients"><span class="nav-icon">♙</span> Pacientes</button>
+        <button class="nav-link" data-view="returns"><span class="nav-icon">◷</span> Retornos <span class="nav-dot"></span></button>
+        <button class="nav-link" data-view="messages"><span class="nav-icon">◉</span> Mensagens</button>
+        <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span> Configurações</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><span class="help-spark">✳</span><strong>Um cuidado que<br>se vê de perto.</strong><p>Acompanhe cada paciente com carinho e atenção.</p></div>
+        <div class="profile-row"><div class="avatar avatar-teal" id="profile-avatar">R</div><div class="profile-copy"><b id="profile-name">Renato</b><small id="profile-role">Optometrista</small><small id="profile-email" class="hidden"></small></div></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" aria-label="Abrir menu">☰</button>
+        <div class="breadcrumb">Clínica <span>/</span> <b id="breadcrumb-current">Visão geral</b></div>
+        <div class="topbar-actions"><span class="today-label" id="today-label"></span><button class="auth-logout hidden" id="logout-button" type="button">Sair</button><button class="icon-button notification-button" aria-label="Notificações">♧<i></i></button><div class="avatar avatar-teal top-avatar" id="top-avatar">R</div></div>
+      </header>
+      <div class="page-content">
+        <section class="view active" id="view-dashboard">
+          <div class="welcome-row"><div><div class="eyebrow" id="welcome-eyebrow"><span class="eyebrow-dot"></span> SUA CLÍNICA EM FOCO</div><h1>Bom dia, <span id="welcome-name">Renato</span> <span class="wave">✳</span></h1><p class="subtitle">Um novo dia para cuidar de quem confia a visão a você.</p></div><button class="button button-primary" data-action="new-appointment"><span>＋</span> Novo agendamento</button></div>
+          <div class="stats-grid">
+            <article class="stat-card"><div class="stat-top"><span>Consultas hoje</span><span class="stat-icon mint">▦</span></div><div class="stat-number" id="stat-appointments">0</div><div class="stat-foot"><span class="stat-note">na agenda de hoje</span><span class="stat-arrow">↗</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Aguardando confirmação</span><span class="stat-icon peach">◉</span></div><div class="stat-number" id="stat-pending">0</div><div class="stat-foot"><span class="stat-note">via WhatsApp</span><span class="stat-arrow peach-text">●</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Horários livres</span><span class="stat-icon lavender">◷</span></div><div class="stat-number" id="stat-free">0</div><div class="stat-foot"><span class="stat-note">disponíveis hoje</span><span class="stat-arrow">↗</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Retornos para cuidar</span><span class="stat-icon yellow">♡</span></div><div class="stat-number" id="stat-returns">0</div><div class="stat-foot"><span class="stat-note">precisam de contato</span><span class="stat-arrow">↗</span></div></article>
+          </div>
+          <div class="dashboard-grid">
+            <section class="panel today-panel"><div class="panel-heading"><div><h2>Agenda de hoje</h2><p id="agenda-date-subtitle">Seus próximos atendimentos</p></div><button class="text-button" data-view-target="agenda">Ver agenda <span>→</span></button></div><div class="appointment-list" id="dashboard-appointments"></div><div class="empty-state hidden" id="dashboard-empty"><span class="empty-icon">☀</span><b>Um dia com espaço para cuidar</b><span>Você ainda não tem atendimentos agendados para hoje.</span></div></section>
+            <section class="panel return-panel"><div class="panel-heading"><div><h2>Hora de rever a visão</h2><p>Pacientes próximos do retorno</p></div><span class="pill pill-warning" id="return-count-pill">0 pendentes</span></div><div class="return-list" id="dashboard-returns"></div><button class="button button-soft full-button" data-view-target="returns">Ver lista de retornos <span>→</span></button></section>
+          </div>
+          <div class="bottom-grid"><section class="panel week-panel"><div class="panel-heading"><div><h2>Esta semana</h2><p>Atendimentos agendados</p></div><button class="text-button" data-view-target="agenda">Abrir agenda →</button></div><div class="week-chart" id="week-chart"></div></section><section class="tip-card"><div class="tip-icon">✳</div><div class="tip-label">UM LEMBRETE DE CUIDADO</div><h3>Pequenos hábitos,<br>grandes diferenças.</h3><p>Incentive seus pacientes a fazerem pausas regulares durante o uso de telas.</p><span class="tip-decoration">◌</span></section></div>
+        </section>
+
+        <section class="view" id="view-patients">
+          <div class="section-heading"><div><div class="eyebrow">SEU CUIDADO, DE PERTO</div><h1>Pacientes</h1><p class="subtitle">Informações e histórico de acompanhamento visual.</p></div><button class="button button-primary" data-action="new-patient">＋ Novo paciente</button></div>
+          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="patient-search" type="search" placeholder="Buscar por nome ou WhatsApp…"></label><select class="select-control" id="patient-filter"><option value="all">Todos os pacientes</option><option value="due">Retorno próximo / vencido</option></select><span class="result-count" id="patient-result-count"></span></div>
+          <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>PACIENTE</th><th>WHATSAPP</th><th>ÚLTIMO EXAME</th><th>CORREÇÃO</th><th>PRÓXIMO RETORNO</th><th></th></tr></thead><tbody id="patients-table"></tbody></table></div><div class="empty-state hidden" id="patients-empty"><span class="empty-icon">♙</span><b>Nenhum paciente por aqui</b><span>Cadastre seu primeiro paciente ou ajuste a busca.</span></div></div>
+        </section>
+
+        <section class="view" id="view-agenda">
+          <div class="section-heading"><div><div class="eyebrow">SEU TEMPO, BEM CUIDADO</div><h1>Agenda</h1><p class="subtitle">Organize seus atendimentos e encontre o melhor horário.</p></div><button class="button button-primary" data-action="new-appointment">＋ Novo agendamento</button></div>
+          <div class="agenda-toolbar"><div class="date-navigation"><button class="icon-button" id="date-prev" aria-label="Período anterior">‹</button><button class="date-range" id="date-range"></button><button class="icon-button" id="date-next" aria-label="Próximo período">›</button><button class="button button-outline button-small" id="date-today">Hoje</button></div><div class="view-toggle"><button class="active" data-agenda-mode="day">Dia</button><button data-agenda-mode="week">Semana</button></div></div>
+          <div class="panel calendar-panel"><div class="calendar-header" id="calendar-header"></div><div id="calendar-body"></div></div>
+        </section>
+
+        <section class="view" id="view-returns">
+          <div class="section-heading"><div><div class="eyebrow">ACOMPANHAMENTO VISUAL</div><h1>Retornos</h1><p class="subtitle">Pacientes que estão na hora de revisar a saúde visual.</p></div><button class="button button-outline" id="send-all-returns">◉ Convidar pacientes elegíveis</button></div>
+          <div class="info-banner"><span>✳</span><p><b>Um lembrete gentil faz a diferença.</b> A lista considera o prazo recomendado no último exame. Convites são enviados somente a pacientes com consentimento para receber mensagens.</p></div>
+          <div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>PACIENTE</th><th>ÚLTIMO EXAME</th><th>INTERVALO</th><th>STATUS</th><th>WHATSAPP</th><th></th></tr></thead><tbody id="returns-table"></tbody></table></div><div class="empty-state hidden" id="returns-empty"><span class="empty-icon">♡</span><b>Todos em dia!</b><span>Nenhum retorno precisa de atenção agora.</span></div></div>
+        </section>
+
+        <section class="view" id="view-messages">
+          <div class="section-heading"><div><div class="eyebrow">CONVERSAS COM CUIDADO</div><h1>Mensagens</h1><p class="subtitle">Personalize seus convites e lembretes de atendimento.</p></div></div>
+          <div class="info-banner"><span>◉</span><p>Para envio automático pela API oficial, configure suas credenciais no <code>.env</code> e aprove os modelos no WhatsApp Manager. Sem integração, você pode iniciar a conversa pelo WhatsApp Web.</p></div>
+          <div class="message-layout"><div class="template-list" id="template-list"></div><div class="panel editor-panel"><div class="panel-heading"><div><h2 id="template-title">Modelo de mensagem</h2><p>Use variáveis para personalizar cada conversa.</p></div><span class="pill pill-success">Ativo</span></div><label class="field-label" for="template-name">Nome do modelo</label><input id="template-name" class="input-control" maxlength="60"><label class="field-label" for="template-body">Mensagem</label><textarea id="template-body" class="input-control template-textarea" rows="8"></textarea><div class="variable-help">Variáveis disponíveis: <button class="variable-chip" data-insert="{nome}">{nome}</button><button class="variable-chip" data-insert="{data_ultimo_exame}">{data_ultimo_exame}</button><button class="variable-chip" data-insert="{data_consulta}">{data_consulta}</button><button class="variable-chip" data-insert="{horario_consulta}">{horario_consulta}</button></div><div class="editor-footer"><span id="save-message" class="save-message">Edite e salve seu modelo</span><button class="button button-primary" id="save-template">Salvar modelo</button></div></div></div>
+        </section>
+
+        <section class="view" id="view-settings">
+          <div class="section-heading"><div><div class="eyebrow">PERSONALIZE SEU ESPAÇO</div><h1>Configurações</h1><p class="subtitle">Altere o nome e as informações exibidas no sistema.</p></div></div>
+          <div class="settings-layout">
+            <section class="panel settings-panel">
+              <div class="panel-heading"><div><h2>Perfil da clínica</h2><p>Essas informações aparecem no menu e no painel inicial.</p></div><span class="settings-icon">⚙</span></div>
+              <form id="settings-form">
+                <label class="form-field"><span>Nome da clínica</span><input class="input-control" id="setting-clinic-name" name="clinicName" maxlength="60" required></label>
+                <label class="form-field"><span>Seu nome</span><input class="input-control" id="setting-professional-name" name="professionalName" maxlength="80" required></label>
+                <label class="form-field"><span>Profissão</span><input class="input-control" id="setting-professional-role" name="professionalRole" maxlength="60" required></label>
+                <label class="form-field"><span>E-mail de contato</span><input class="input-control" id="setting-contact-email" name="contactEmail" type="email" maxlength="254" placeholder="voce@clinica.com"></label>
+                <div class="whatsapp-settings">
+                  <div class="whatsapp-heading"><div><b>Números de WhatsApp</b><span>Cadastre suas linhas e escolha qual deseja usar.</span></div><button class="button button-outline button-small" type="button" id="add-whatsapp-number">＋ Adicionar número</button></div>
+                  <div id="whatsapp-number-list"></div>
+                  <p class="whatsapp-help">Na Cloud API, informe o ID Meta da linha para selecionar de qual número enviar. Sem API, a conversa abre no WhatsApp conectado ao dispositivo; o número escolhido serve como referência.</p>
+                </div>
+                <div class="settings-footer"><span>As alterações são salvas neste sistema.</span><button class="button button-primary" type="submit">Salvar alterações</button></div>
+              </form>
+            </section>
+            <aside class="settings-note"><span class="tip-icon">✳</span><h3>Seu espaço,<br>do seu jeito.</h3><p>Atualize seu nome e as informações da clínica sempre que precisar. As alterações aparecem imediatamente no painel.</p></aside>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <dialog class="modal clinical-modal" id="patient-modal">
+    <form id="patient-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow">CADASTRO E PRONTUÁRIO</div><h2 id="patient-modal-title">Novo paciente</h2></div><button type="button" class="modal-close" data-close>×</button></div>
+      <input type="hidden" name="id"><input type="hidden" name="clinicalRecordId">
+      <div class="patient-tabs" role="tablist" aria-label="Cadastro do paciente">
+        <button type="button" class="patient-tab active" data-patient-tab="details" role="tab" aria-selected="true">1. Dados do paciente</button>
+        <button type="button" class="patient-tab" data-patient-tab="clinical" role="tab" aria-selected="false">2. Prontuário optométrico</button>
+      </div>
+      <section class="patient-tab-panel active" id="patient-tab-details" role="tabpanel">
+        <div class="form-grid">
+          <label class="form-field span-2"><span>Nome completo *</span><input class="input-control" name="name" required maxlength="120" placeholder="Ex.: Mariana Costa"></label>
+          <label class="form-field"><span>WhatsApp *</span><input class="input-control" name="phone" required inputmode="tel" placeholder="(11) 99999-9999"></label>
+          <label class="form-field"><span>Data de nascimento</span><input class="input-control" name="birthDate" type="date"></label>
+          <label class="form-field"><span>Último exame de vista</span><input class="input-control" name="lastExamDate" type="date"></label>
+          <label class="form-field"><span>Correção utilizada</span><select class="input-control" name="correction"><option>Óculos de grau</option><option>Lentes de contato</option><option>Multifocal</option><option>Nenhum</option></select></label>
+          <label class="form-field"><span>Prazo para retorno</span><select class="input-control" name="returnMonths"><option value="6">6 meses</option><option value="12" selected>12 meses</option></select></label>
+          <label class="form-field consent-field"><input type="checkbox" name="whatsappConsent"><span>Autorizou receber mensagens pelo WhatsApp</span></label>
+          <label class="form-field span-2"><span>Queixas visuais / observações clínicas</span><textarea class="input-control" name="notes" rows="3" placeholder="Anotações gerais sobre o acompanhamento…"></textarea></label>
+          <div class="form-field span-2"><span>Histórico de exames</span><div class="history-list" id="patient-history"></div></div>
+          <label class="form-field span-2"><span>Observações gerais</span><textarea class="input-control" name="observations" rows="2" placeholder="Informações adicionais…"></textarea></label>
+        </div>
+      </section>
+      <section class="patient-tab-panel" id="patient-tab-clinical" role="tabpanel">
+        <div class="clinical-toolbar"><div><h3>Prontuário optométrico</h3><p>Preencha os achados do exame por olho. Os registros ficam no histórico do paciente.</p></div><button type="button" class="button button-outline button-small" id="new-clinical-record">＋ Novo exame</button></div>
+        <label class="form-field clinical-record-picker"><span>Consultar exame anterior</span><select class="input-control" id="clinical-record-select"></select></label>
+        <div class="clinical-patient-summary" id="clinical-patient-summary"></div>
+        <div class="form-grid clinical-form-grid">
+          <label class="form-field"><span>Data do exame</span><input class="input-control" name="clinicalDate" type="date"></label>
+          <label class="form-field"><span>Último controle</span><input class="input-control" id="clinical-last-control" type="text" readonly></label>
+          <label class="form-field"><span>Responsável</span><input class="input-control" name="responsible" maxlength="120"></label>
+          <label class="form-field"><span>Documento</span><input class="input-control" name="documentNumber" maxlength="40"></label>
+          <label class="form-field span-2"><span>Endereço</span><input class="input-control" name="address" maxlength="300"></label>
+          <label class="form-field span-2"><span>Anamnese</span><textarea class="input-control" name="anamnesis" rows="3" placeholder="Queixa principal, início, frequência e sintomas…"></textarea></label>
+          <label class="form-field"><span>Antecedentes pessoais</span><textarea class="input-control" name="personalHistory" rows="2"></textarea></label>
+          <label class="form-field"><span>Antecedentes familiares</span><textarea class="input-control" name="familyHistory" rows="2"></textarea></label>
+        </div>
+        <div class="clinical-section">
+          <h4>Acuidade visual</h4>
+          <div class="clinical-tables">
+            <div class="clinical-table-wrap"><b>LONGE</b><table class="clinical-table"><thead><tr><th>Olho</th><th>SC</th><th>CC</th><th>PH</th></tr></thead><tbody>
+              <tr><th>OD</th><td><input name="avFarOdSc" aria-label="Acuidade longe OD sem correção"></td><td><input name="avFarOdCc" aria-label="Acuidade longe OD com correção"></td><td><input name="avFarOdPh" aria-label="Pinhole OD"></td></tr>
+              <tr><th>OE</th><td><input name="avFarOeSc" aria-label="Acuidade longe OE sem correção"></td><td><input name="avFarOeCc" aria-label="Acuidade longe OE com correção"></td><td><input name="avFarOePh" aria-label="Pinhole OE"></td></tr>
+            </tbody></table></div>
+            <div class="clinical-table-wrap"><b>PERTO</b><table class="clinical-table"><thead><tr><th>Olho</th><th>SC</th><th>CC</th></tr></thead><tbody>
+              <tr><th>OD</th><td><input name="avNearOdSc" aria-label="Acuidade perto OD sem correção"></td><td><input name="avNearOdCc" aria-label="Acuidade perto OD com correção"></td></tr>
+              <tr><th>OE</th><td><input name="avNearOeSc" aria-label="Acuidade perto OE sem correção"></td><td><input name="avNearOeCc" aria-label="Acuidade perto OE com correção"></td></tr>
+            </tbody></table></div>
+          </div>
+        </div>
+        <div class="clinical-section">
+          <h4>Lensometria e alinhamento ocular</h4>
+          <div class="form-grid clinical-form-grid">
+            <label class="form-field"><span>Lensometria OD</span><input class="input-control" name="lensOd"></label>
+            <label class="form-field"><span>Lensometria OE</span><input class="input-control" name="lensOe"></label>
+            <label class="form-field"><span>ADD atual</span><input class="input-control" name="lensAdd"></label>
+            <label class="form-field"><span>Tipo de lente</span><input class="input-control" name="lensType"></label>
+            <label class="form-field"><span>Hirschberg</span><select class="input-control" name="hirschberg"><option value="">Selecionar</option><option>Centrado</option><option>Descentrado</option></select></label>
+            <label class="form-field"><span>Kappa OD / OE</span><input class="input-control" name="kappa"></label>
+            <label class="form-field"><span>Hirschberg OD</span><input class="input-control" name="hirschbergOd"></label>
+            <label class="form-field"><span>Hirschberg OE</span><input class="input-control" name="hirschbergOe"></label>
+          </div>
+        </div>
+        <div class="clinical-section">
+          <h4>Motilidade ocular e forometria</h4>
+          <div class="form-grid clinical-form-grid">
+            <label class="form-field"><span>Versões OD</span><input class="input-control" name="versionsOd"></label>
+            <label class="form-field"><span>Versões OE</span><input class="input-control" name="versionsOe"></label>
+            <label class="form-field"><span>Duções OD</span><input class="input-control" name="ductionsOd"></label>
+            <label class="form-field"><span>Duções OE</span><input class="input-control" name="ductionsOe"></label>
+            <label class="form-field"><span>Forometria longe</span><input class="input-control" name="phoriaFar"></label>
+            <label class="form-field"><span>Forometria perto</span><input class="input-control" name="phoriaNear"></label>
+            <label class="form-field"><span>Teste utilizado</span><input class="input-control" name="phoriaTest"></label>
+            <label class="form-field"><span>PPC</span><input class="input-control" name="ppc"></label>
+            <label class="form-field"><span>Teste de luz</span><input class="input-control" name="lightTest"></label>
+            <label class="form-field"><span>Luz com filtro</span><input class="input-control" name="lightFilter"></label>
+          </div>
+        </div>
+        <div class="clinical-section">
+          <h4>Reflexos pupilares</h4>
+          <div class="clinical-table-wrap"><table class="clinical-table"><thead><tr><th>Reflexo</th><th>OD</th><th>OE</th></tr></thead><tbody>
+            <tr><th>Direto</th><td><input name="pupilDirectOd" aria-label="Reflexo direto OD"></td><td><input name="pupilDirectOe" aria-label="Reflexo direto OE"></td></tr>
+            <tr><th>Consensual</th><td><input name="pupilConsensualOd" aria-label="Reflexo consensual OD"></td><td><input name="pupilConsensualOe" aria-label="Reflexo consensual OE"></td></tr>
+            <tr><th>ACC</th><td><input name="accOd" aria-label="ACC OD"></td><td><input name="accOe" aria-label="ACC OE"></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="clinical-section">
+          <h4>Biomicroscopia e fundoscopia</h4>
+          <div class="form-grid">
+            <label class="form-field"><span>Biomicroscopia OD</span><textarea class="input-control" name="biomicroscopyOd" rows="3"></textarea></label>
+            <label class="form-field"><span>Biomicroscopia OE</span><textarea class="input-control" name="biomicroscopyOe" rows="3"></textarea></label>
+            <label class="form-field"><span>Fundoscopia OD</span><textarea class="input-control" name="fundoscopyOd" rows="3"></textarea></label>
+            <label class="form-field"><span>Fundoscopia OE</span><textarea class="input-control" name="fundoscopyOe" rows="3"></textarea></label>
+          </div>
+        </div>
+        <div class="clinical-section">
+          <h4>Prescrição</h4>
+          <div class="clinical-table-wrap"><table class="clinical-table prescription-table"><thead><tr><th>Olho</th><th>ESF</th><th>CIL</th><th>Eixo</th><th>AV</th></tr></thead><tbody>
+            <tr><th>OD</th><td><input name="rxOdSphere" aria-label="Esfera OD"></td><td><input name="rxOdCylinder" aria-label="Cilindro OD"></td><td><input name="rxOdAxis" aria-label="Eixo OD"></td><td><input name="rxOdVa" aria-label="Acuidade visual prescrita OD"></td></tr>
+            <tr><th>OE</th><td><input name="rxOeSphere" aria-label="Esfera OE"></td><td><input name="rxOeCylinder" aria-label="Cilindro OE"></td><td><input name="rxOeAxis" aria-label="Eixo OE"></td><td><input name="rxOeVa" aria-label="Acuidade visual prescrita OE"></td></tr>
+          </tbody></table></div>
+          <div class="form-grid clinical-form-grid prescription-extras">
+            <label class="form-field"><span>ADD</span><input class="input-control" name="rxAdd"></label>
+            <label class="form-field"><span>DP</span><input class="input-control" name="rxPd"></label>
+          </div>
+        </div>
+        <div class="clinical-section">
+          <h4>Observações e assinatura</h4>
+          <label class="form-field"><span>Observações / conduta</span><textarea class="input-control" name="conduct" rows="3"></textarea></label>
+          <div class="form-grid clinical-form-grid signature-fields">
+            <label class="form-field"><span>Profissional responsável</span><input class="input-control" name="professionalSignature" maxlength="120"></label>
+            <label class="form-field consent-field"><input type="checkbox" name="patientAcknowledged"><span>Paciente ciente e orientado</span></label>
+          </div>
+        </div>
+      </section>
+      <div class="modal-footer"><button type="button" class="button button-outline" data-close>Cancelar</button><button class="button button-primary" type="submit">Salvar paciente</button></div>
+    </form>
+  </dialog>
+  <dialog class="modal" id="appointment-modal"><form id="appointment-form" method="dialog"><div class="modal-header"><div><div class="eyebrow">AGENDA DA CLÍNICA</div><h2 id="appointment-modal-title">Novo agendamento</h2></div><button type="button" class="modal-close" data-close>×</button></div><input type="hidden" name="id"><div class="form-grid"><label class="form-field span-2"><span>Paciente *</span><select class="input-control" name="patientId" required></select></label><label class="form-field"><span>Data *</span><input class="input-control" name="date" type="date" required></label><label class="form-field"><span>Horário *</span><select class="input-control" name="time" required></select></label><label class="form-field"><span>Tipo de atendimento</span><select class="input-control" name="type"><option value="Consulta optométrica">Consulta optométrica · 40 min</option><option value="Retorno / adaptação">Retorno / adaptação · 15 min</option><option value="Consulta rápida">Consulta rápida · 30 min</option></select></label><label class="form-field"><span>Status</span><select class="input-control" name="status"><option value="pending">Aguardando confirmação</option><option value="confirmed">Confirmado</option><option value="cancelled">Cancelado</option></select></label><label class="form-field span-2"><span>Observações</span><textarea class="input-control" name="notes" rows="2" placeholder="Orientações para o atendimento…"></textarea></label></div><p class="form-hint">Os horários ocupados são bloqueados automaticamente para evitar conflitos.</p><div class="modal-footer"><button type="button" id="delete-appointment" class="button button-danger hidden">Excluir agendamento</button><button type="button" class="button button-outline" data-close>Cancelar</button><button class="button button-primary" type="submit">Salvar agendamento</button></div></form></dialog>
+  <script src="./app.js" defer></script>
+</body>
+</html>
