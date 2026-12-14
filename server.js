@@ -69,13 +69,13 @@ function emptyStore() {
 }
 function seedStore() {
   const patients=[
-    ["Mariana Costa","(11) 99912-3456",-348,"Óculos de grau",12,true,"Cansaço visual ao final do dia."],
+    ["Mariana Costa","(11) 99912-3456",-348,"Monofocal",12,true,"Cansaço visual ao final do dia."],
     ["Rafael Oliveira","(11) 98876-5432",-361,"Lentes de contato",12,true,"Adaptação de lentes; retornar para avaliação."],
     ["Beatriz Almeida","(11) 97765-4321",-165,"Multifocal",6,true,"Acompanhamento semestral."],
-    ["Lucas Ferreira","(11) 96654-3210",-42,"Óculos de grau",12,false,""],
+    ["Lucas Ferreira","(11) 96654-3210",-42,"Monofocal",12,false,""],
     ["Camila Santos","(11) 95543-2109",-380,"Nenhum",12,true,"Revisão de acuidade visual."],
     ["Pedro Martins","(11) 94432-1098",-75,"Lentes de contato",6,true,"Refere ressecamento ocular."],
-    ["Ana Clara Souza","(11) 93321-0987",-350,"Óculos de grau",12,true,""],
+    ["Ana Clara Souza","(11) 93321-0987",-350,"Monofocal",12,true,""],
     ["Gabriel Lima","(11) 92210-9876",-25,"Multifocal",12,false,""]
   ].map(([name,phone,offset,correction,returnMonths,whatsappConsent,notes],index)=>({
     id:id(),name,phone,birthDate:`${1980+index*3}-${String(index%12+1).padStart(2,"0")}-${String(index%25+1).padStart(2,"0")}`,
@@ -195,14 +195,14 @@ function validatePatient(data) {
   if(digits.length<10||digits.length>13)throw Object.assign(new Error("Informe um WhatsApp válido com DDD."),{status:400});
   const months=Number(data.returnMonths||12);
   if(![6,12].includes(months))throw Object.assign(new Error("O prazo de retorno deve ser de 6 ou 12 meses."),{status:400});
-  const correction=data.correction||"Óculos de grau";
-  if(!["Óculos de grau","Lentes de contato","Multifocal","Nenhum"].includes(correction))throw Object.assign(new Error("Tipo de correção inválido."),{status:400});
+  const correction=data.correction||"Monofocal";
+  if(!["Monofocal","Bifocal","Lentes de contato","Multifocal","Nenhum","Óculos de grau"].includes(correction))throw Object.assign(new Error("Tipo de correção inválido."),{status:400});
   const validDate=value=>!value||isValidDate(value);
   if(!validDate(data.birthDate)||!validDate(data.lastExamDate))throw Object.assign(new Error("Informe datas válidas para nascimento e último exame."),{status:400});
   const examHistory=Array.isArray(data.examHistory)?data.examHistory.slice(0,50).map(entry=>{
     if(!entry||!validDate(entry.date)||!entry.date)throw Object.assign(new Error("O histórico contém uma data de exame inválida."),{status:400});
     const examCorrection=entry.correction||"Nenhum";
-    if(!["Óculos de grau","Lentes de contato","Multifocal","Nenhum"].includes(examCorrection))throw Object.assign(new Error("O histórico contém um tipo de correção inválido."),{status:400});
+    if(!["Monofocal","Bifocal","Lentes de contato","Multifocal","Nenhum","Óculos de grau"].includes(examCorrection))throw Object.assign(new Error("O histórico contém um tipo de correção inválido."),{status:400});
     return {date:entry.date,correction:examCorrection,notes:String(entry.notes||"").slice(0,4000)};
   }):[];
   if(data.optometryRecords!==undefined&&!Array.isArray(data.optometryRecords))throw Object.assign(new Error("O histórico do prontuário precisa ser uma lista."),{status:400});

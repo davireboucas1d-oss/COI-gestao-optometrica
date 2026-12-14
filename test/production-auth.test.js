@@ -121,6 +121,23 @@ test("production API requires a same-origin login and starts with no records", a
   assert.equal(stateResponse.status, 200);
   assert.deepEqual(state.patients, []);
   assert.deepEqual(state.appointments, []);
+
+  const indexResponse = await fetch(`${origin}/`);
+  const index = await indexResponse.text();
+  const correctionOptions = index.match(/name="correction">([\s\S]*?)<\/select>/)?.[1] || "";
+  assert.match(correctionOptions, /<option>Monofocal<\/option>/);
+  assert.match(correctionOptions, /<option>Bifocal<\/option>/);
+  assert.doesNotMatch(correctionOptions, /Óculos de grau/);
+
+  for (const correction of ["Monofocal", "Bifocal", "Óculos de grau"]) {
+    const createdResponse = await api("/api/patients", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ name: `Paciente ${correction}`, phone: "(11) 99999-0001", correction })
+    });
+    assert.equal(createdResponse.status, 201);
+    assert.equal((await createdResponse.json()).correction, correction);
+  }
 });
 
 test("logout invalidates access to protected API routes", async () => {

@@ -173,7 +173,15 @@ function selectClinicalRecord(patient=null,recordId="") {
   setClinicalRecord(records.find(record=>record.id===selectedId)||null,patient);
 }
 function openPatient(patient=null) {
-  const form=$("#patient-form");form.reset();form.elements.id.value=patient?.id||"";
+  const form=$("#patient-form"),correctionSelect=form.elements.correction;
+  correctionSelect.querySelectorAll("[data-legacy-correction]").forEach(option=>option.remove());
+  form.reset();
+  if(patient?.correction==="Óculos de grau"){
+    const option=document.createElement("option");
+    option.value="Óculos de grau";option.textContent="Óculos de grau (cadastro existente)";option.dataset.legacyCorrection="true";
+    correctionSelect.append(option);
+  }
+  form.elements.id.value=patient?.id||"";
   $("#patient-modal-title").textContent=patient?"Editar paciente":"Novo paciente";
   showPatientTab("details");
   if(patient)for(const key of ["name","phone","birthDate","lastExamDate","correction","returnMonths","notes","observations","responsible","documentNumber","address"])if(form.elements[key])form.elements[key].value=patient[key]??"";
