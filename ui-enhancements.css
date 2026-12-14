@@ -150,6 +150,14 @@ textarea:focus-visible {
   transition: transform .18s ease, box-shadow .18s ease;
 }
 
+button.stat-card {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .stat-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(30, 59, 74, .08);

@@ -161,6 +161,7 @@ test("production API requires login and migrates existing records to the primary
   assert.equal((index.match(/class="brand-logo"/g) || []).length, 2);
   assert.match(index, /id="mobile-tab-bar"/);
   assert.match(index, /id="sidebar-backdrop"/);
+  assert.deepEqual([...index.matchAll(/<button class="stat-card" type="button" data-view="(agenda|returns)"/g)].map(([, view]) => view), ["agenda", "agenda", "agenda", "returns"]);
   const correctionOptions = index.match(/name="correction">([\s\S]*?)<\/select>/)?.[1] || "";
   assert.match(correctionOptions, /<option>Monofocal<\/option>/);
   assert.match(correctionOptions, /<option>Bifocal<\/option>/);
