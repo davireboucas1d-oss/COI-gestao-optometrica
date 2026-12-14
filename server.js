@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const {AsyncLocalStorage} = require("node:async_hooks");
 const {addMonthsClamped,daysBetweenDateKeys}=require("./date-utils");
 
 loadEnv();
@@ -9,6 +10,7 @@ const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
 const STORE_FILE = path.join(DATA_DIR, "clinic.json");
+const WORKSPACES_DIR = path.join(DATA_DIR, "workspaces");
 const MIME_TYPES = {".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml"};
 const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","messages.css","app.js","date-utils.js"]);
 const SESSION_COOKIE = "clareza_session";
@@ -16,6 +18,9 @@ const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
 const activeSessions = new Map();
+const workspaceContext = new AsyncLocalStorage();
+const workspaces = new Map();
+let appUsers = [];
 const DEFAULT_SETTINGS = Object.freeze({
   clinicName:"Clareza",professionalName:"Renato",professionalRole:"Optometrista",contactEmail:"",
   whatsappNumbers:[{id:"whatsapp-main",label:"Principal",number:"+55 77 988031344",phoneNumberId:""}],
@@ -32,9 +37,17 @@ const OPTOMETRY_RECORD_FIELD_LIMITS = Object.freeze({
   rxOdSphere:80,rxOdCylinder:80,rxOdAxis:80,rxOdVa:80,rxOeSphere:80,rxOeCylinder:80,rxOeAxis:80,rxOeVa:80,rxAdd:80,rxPd:80,
   conduct:4000,professionalSignature:120
 });
-let store;
-let writes = Promise.resolve();
-let remindersRunning = false;
+const currentWorkspace = () => workspaceContext.getStore()||workspaces.get("primary");
+const store = new Proxy({}, {
+  get(_target,property) { return currentWorkspace()?.store?.[property]; },
+  set(_target,property,value) {
+    const workspace=currentWorkspace();
+    if(!workspace?.store)throw new Error("O espaço de trabalho não está inicializado.");
+    workspace.store[property]=value;
+    return true;
+  }
+});
+const remindersRunning = new Set();
 
 function loadEnv() {
   try {
@@ -89,6 +102,51 @@ function seedStore() {
   ].map(item=>({id:id(),patientId:patients[item.patientIndex].id,date:shiftDate(0),time:item.time,type:item.type,status:item.status,notes:""}));
   return {patients,appointments,templates:starterTemplates()};
 }
+function configuredUsers() {
+  const primaryUsername=(process.env.APP_USERNAME||"admin").trim();
+  const secondUsername=(process.env.SECOND_USER_USERNAME||"").trim();
+  const secondPassword=process.env.SECOND_USER_PASSWORD||"";
+  if(Boolean(secondUsername)!==Boolean(secondPassword))throw new Error("Configure SECOND_USER_USERNAME e SECOND_USER_PASSWORD juntos.");
+  const users=[{id:"primary",username:primaryUsername,password:process.env.APP_PASSWORD||""}];
+  if(secondUsername)users.push({id:"secondary",username:secondUsername,password:secondPassword});
+  const usernames=new Set();
+  for(const user of users) {
+    if(user.username.length<2||user.username.length>80)throw new Error("Cada nome de usuário deve ter entre 2 e 80 caracteres.");
+    const normalized=user.username.toLocaleLowerCase("pt-BR");
+    if(usernames.has(normalized))throw new Error("Os nomes de usuário precisam ser diferentes.");
+    usernames.add(normalized);
+    if(process.env.NODE_ENV==="production"&&user.password.length<16)throw new Error(`A senha do usuário ${user.username} precisa ter pelo menos 16 caracteres.`);
+  }
+  return users;
+}
+async function initializeWorkspace(workspace) {
+  await fs.mkdir(path.dirname(workspace.storeFile),{recursive:true});
+  let loaded=false,migrated=false;
+  try {
+    workspace.store=JSON.parse(await fs.readFile(workspace.storeFile,"utf8"));
+    loaded=true;
+  } catch(error) {
+    if(error.code!=="ENOENT")throw new Error(`Não foi possível ler ${workspace.storeFile}: ${error.message}`);
+  }
+  if(!loaded&&workspace.id==="primary") {
+    try {
+      workspace.store=JSON.parse(await fs.readFile(STORE_FILE,"utf8"));
+      loaded=true;migrated=true;
+    } catch(error) {
+      if(error.code!=="ENOENT")throw new Error(`Não foi possível migrar os dados atuais: ${error.message}`);
+    }
+  }
+  if(!loaded)workspace.store=process.env.NODE_ENV==="production"||workspace.id!=="primary"?emptyStore():seedStore();
+  await workspaceContext.run(workspace,async()=>{
+    if(!loaded||migrated)await persist();
+    for(const key of ["patients","appointments","templates"])if(!Array.isArray(store[key]))throw new Error(`Dados inválidos: ${key} precisa ser uma lista.`);
+    const hasSettings=Boolean(store.settings&&store.settings.clinicName&&store.settings.professionalName&&store.settings.professionalRole&&typeof store.settings.contactEmail==="string"&&Array.isArray(store.settings.whatsappNumbers)&&typeof store.settings.selectedWhatsappNumberId==="string");
+    store.settings={...DEFAULT_SETTINGS,...(store.settings||{})};
+    if(!store.settings.whatsappNumbers.length)store.settings.selectedWhatsappNumberId="";
+    else if(!store.settings.whatsappNumbers.some(number=>number.id===store.settings.selectedWhatsappNumberId))store.settings.selectedWhatsappNumberId=store.settings.whatsappNumbers[0].id;
+    if(!hasSettings){store.settingsUpdatedAt=new Date().toISOString();await persist();}
+  });
+}
 async function initialize() {
   if(process.env.NODE_ENV==="production") {
     if((process.env.APP_PASSWORD||"").length<16)throw new Error("APP_PASSWORD precisa ter pelo menos 16 caracteres em produção.");
@@ -96,54 +154,54 @@ async function initialize() {
     if(!process.env.DATA_DIR)throw new Error("DATA_DIR precisa apontar para um armazenamento persistente em produção.");
   }
   await fs.mkdir(DATA_DIR,{recursive:true});
-  try { store=JSON.parse(await fs.readFile(STORE_FILE,"utf8")); }
-  catch(error) {
-    if(error.code!=="ENOENT")throw new Error(`Não foi possível ler ${STORE_FILE}: ${error.message}`);
-    store=process.env.NODE_ENV==="production"?emptyStore():seedStore();await persist();
+  appUsers=configuredUsers();
+  for(const user of appUsers) {
+    const workspace={id:user.id,username:user.username,storeFile:path.join(WORKSPACES_DIR,user.id,"clinic.json"),store:null,writes:Promise.resolve()};
+    workspaces.set(workspace.id,workspace);
+    await initializeWorkspace(workspace);
   }
-  for(const key of ["patients","appointments","templates"])if(!Array.isArray(store[key]))throw new Error(`Dados inválidos: ${key} precisa ser uma lista.`);
-  const hasSettings=Boolean(store.settings&&store.settings.clinicName&&store.settings.professionalName&&store.settings.professionalRole&&typeof store.settings.contactEmail==="string"&&Array.isArray(store.settings.whatsappNumbers)&&typeof store.settings.selectedWhatsappNumberId==="string");
-  store.settings={...DEFAULT_SETTINGS,...(store.settings||{})};
-  if(!store.settings.whatsappNumbers.length)store.settings.selectedWhatsappNumberId="";
-  else if(!store.settings.whatsappNumbers.some(number=>number.id===store.settings.selectedWhatsappNumberId))store.settings.selectedWhatsappNumberId=store.settings.whatsappNumbers[0].id;
-  if(!hasSettings){store.settingsUpdatedAt=new Date().toISOString();await persist();}
 }
 function persist() {
-  const snapshot=JSON.stringify(store,null,2);
-  writes=writes.then(async()=>{const temporary=`${STORE_FILE}.tmp`;await fs.writeFile(temporary,snapshot,"utf8");await fs.rename(temporary,STORE_FILE);});
-  return writes;
+  const workspace=currentWorkspace();
+  if(!workspace?.store)throw new Error("O espaço de trabalho não está inicializado.");
+  const snapshot=JSON.stringify(workspace.store,null,2);
+  workspace.writes=workspace.writes.then(async()=>{const temporary=`${workspace.storeFile}.tmp`;await fs.writeFile(temporary,snapshot,"utf8");await fs.rename(temporary,workspace.storeFile);});
+  return workspace.writes;
 }
 const json=(response,status,value)=>{response.writeHead(status,{"Content-Type":MIME_TYPES[".json"],"Cache-Control":"no-store"});response.end(JSON.stringify(value));};
 const loginAttempts = new Map();
 function sessionSigningKey() {
-  return crypto.createHmac("sha256",process.env.SESSION_SECRET).update(process.env.APP_PASSWORD).digest();
+  return crypto.createHmac("sha256",process.env.SESSION_SECRET).update("clareza-session-v1").digest();
 }
-function createSessionToken() {
+function createSessionToken(userId) {
   const expiresAt=Date.now()+SESSION_TTL_SECONDS*1000;
-  for(const [token,expiry] of activeSessions)if(expiry<=Date.now())activeSessions.delete(token);
-  const payload=Buffer.from(JSON.stringify({expiresAt})).toString("base64url");
+  for(const [token,session] of activeSessions)if(session.expiresAt<=Date.now())activeSessions.delete(token);
+  const payload=Buffer.from(JSON.stringify({expiresAt,userId})).toString("base64url");
   const signature=crypto.createHmac("sha256",sessionSigningKey()).update(payload).digest("base64url");
   const token=`${payload}.${signature}`;
-  activeSessions.set(token,expiresAt);
+  activeSessions.set(token,{expiresAt,userId});
   return token;
 }
 function sessionTokenFrom(request) {
   return String(request.headers.cookie||"").split(";").map(item=>item.trim()).find(item=>item.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length+1);
 }
-function hasValidSession(request) {
+function validSession(request) {
   const token=sessionTokenFrom(request);
-  if(!token)return false;
+  if(!token)return null;
   const [payload,signature,...extra]=token.split(".");
-  if(!payload||!signature||extra.length)return false;
+  if(!payload||!signature||extra.length)return null;
   const expected=crypto.createHmac("sha256",sessionSigningKey()).update(payload).digest();
   let actual;
-  try { actual=Buffer.from(signature,"base64url"); } catch { return false; }
-  if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return false;
+  try { actual=Buffer.from(signature,"base64url"); } catch { return null; }
+  if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return null;
   try {
     const session=JSON.parse(Buffer.from(payload,"base64url").toString("utf8"));
-    return Number.isFinite(session.expiresAt)&&session.expiresAt>Date.now()&&activeSessions.get(token)===session.expiresAt;
-  } catch { return false; }
+    const active=activeSessions.get(token);
+    if(!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now()||active?.expiresAt!==session.expiresAt||active.userId!==session.userId||!workspaces.has(session.userId))return null;
+    return session;
+  } catch { return null; }
 }
+const hasValidSession=request=>Boolean(validSession(request));
 function setSessionCookie(response,token,maxAge=SESSION_TTL_SECONDS) {
   const secure=process.env.NODE_ENV==="production" ? "; Secure" : "";
   response.setHeader("Set-Cookie",`${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`);
@@ -174,9 +232,9 @@ function recordLoginFailure(request) {
   if(!entry||entry.resetAt<=now)loginAttempts.set(address,{count:1,resetAt:now+LOGIN_WINDOW_MS});
   else entry.count++;
 }
-function passwordMatches(password) {
+function passwordMatches(password,expectedPassword) {
   const actual=crypto.scryptSync(password,process.env.SESSION_SECRET,64);
-  const expected=crypto.scryptSync(process.env.APP_PASSWORD,process.env.SESSION_SECRET,64);
+  const expected=crypto.scryptSync(expectedPassword,process.env.SESSION_SECRET,64);
   return crypto.timingSafeEqual(actual,expected);
 }
 function readBody(request) {
@@ -327,8 +385,9 @@ function isReturnDue(patient) {
   return days<=30;
 }
 async function dispatchAutomaticReminders() {
-  if(!whatsappConfigured()||!process.env.WHATSAPP_REMINDER_TEMPLATE||remindersRunning)return;
-  remindersRunning=true;
+  const workspace=workspaceContext.getStore();
+  if(!workspace||!whatsappConfigured()||!process.env.WHATSAPP_REMINDER_TEMPLATE||remindersRunning.has(workspace.id))return;
+  remindersRunning.add(workspace.id);
   try {
     const now=new Date();
     for(const appointment of store.appointments) {
@@ -344,7 +403,7 @@ async function dispatchAutomaticReminders() {
         catch(error) { console.error(`Falha no lembrete de ${appointment.id}: ${error.message}`); }
       }
     }
-  } finally { remindersRunning=false; }
+  } finally { remindersRunning.delete(workspace.id); }
 }
 async function handleApi(request,response,url) {
   const method=request.method,pathName=url.pathname;
@@ -352,10 +411,11 @@ async function handleApi(request,response,url) {
   if(pathName==="/api/auth/login"&&method==="POST") {
     if(process.env.NODE_ENV!=="production")return json(response,404,{error:"Endpoint não encontrado."});
     if(loginIsLimited(request))return json(response,429,{error:"Muitas tentativas. Aguarde 15 minutos e tente novamente."});
-    const data=await readBody(request),password=typeof data.password==="string"?data.password:"";
-    if(password.length>256||!passwordMatches(password)){recordLoginFailure(request);return json(response,401,{error:"Senha inválida."});}
+    const data=await readBody(request),username=typeof data.username==="string"?data.username.trim().toLocaleLowerCase("pt-BR"):"",password=typeof data.password==="string"?data.password:"";
+    const user=appUsers.find(item=>item.username.toLocaleLowerCase("pt-BR")===username);
+    if(password.length>256||!user||!passwordMatches(password,user.password)){recordLoginFailure(request);return json(response,401,{error:"Usuário ou senha inválidos."});}
     loginAttempts.delete(requestAddress(request));
-    setSessionCookie(response,createSessionToken());
+    setSessionCookie(response,createSessionToken(user.id));
     return json(response,200,{authenticated:true});
   }
   if(pathName==="/api/auth/logout"&&method==="POST") {
@@ -493,8 +553,12 @@ async function handle(request,response) {
   }
 }
 initialize().then(()=>{
-  const server=http.createServer((request,response)=>{void handle(request,response);});
+  const server=http.createServer((request,response)=>{
+    const userId=validSession(request)?.userId;
+    const workspace=workspaces.get(userId)||workspaces.get("primary");
+    void workspaceContext.run(workspace,()=>handle(request,response));
+  });
   const host=process.env.NODE_ENV==="production"?"0.0.0.0":"127.0.0.1";
   server.listen(PORT,host,()=>console.log(`Clareza disponível em http://${host}:${PORT}`));
-  setInterval(()=>{void dispatchAutomaticReminders();},60_000);
+  setInterval(()=>{for(const workspace of workspaces.values())void workspaceContext.run(workspace,()=>dispatchAutomaticReminders());},60_000);
 }).catch(error=>{console.error(`Falha ao iniciar a aplicação: ${error.message}`);process.exitCode=1;});

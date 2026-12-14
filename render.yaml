@@ -14,7 +14,13 @@ services:
         value: production
       - key: DATA_DIR
         value: /var/data
+      - key: APP_USERNAME
+        value: admin
       - key: APP_PASSWORD
+        sync: false
+      - key: SECOND_USER_USERNAME
+        sync: false
+      - key: SECOND_USER_PASSWORD
         sync: false
       - key: SESSION_SECRET
         generateValue: true

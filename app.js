@@ -439,7 +439,7 @@ $("#login-form").addEventListener("submit",async event=>{
   $("#login-error").textContent="";
   button.disabled=true;
   try {
-    await request("/api/auth/login",{method:"POST",body:JSON.stringify({password:form.elements.password.value})});
+    await request("/api/auth/login",{method:"POST",body:JSON.stringify({username:form.elements.username.value,password:form.elements.password.value})});
     form.reset();
     $("#auth-screen").classList.add("hidden");
     $("#app-shell").classList.remove("hidden");

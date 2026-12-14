@@ -7,7 +7,7 @@ Aplicação web responsiva para cadastro e acompanhamento de pacientes, agenda c
 - Node.js 18 ou superior
 - Navegador atualizado
 
-Não há dependências npm externas. Os dados ficam em `data/clinic.json`, criado automaticamente na primeira execução.
+Não há dependências npm externas. Cada conta tem seus próprios pacientes, agenda, modelos e configurações em `data/workspaces/<conta>/clinic.json`. Em produção, use armazenamento persistente para que os dados sobrevivam a reinicializações.
 
 ## Executar no Visual Studio Code
 
@@ -16,7 +16,11 @@ Não há dependências npm externas. Os dados ficam em `data/clinic.json`, criad
 3. Abra `http://localhost:3000`.
 4. Para personalizar nome e profissão, abra **Configurações** no menu lateral.
 
-O `.env.example` usa a porta 3001 para evitar conflito com outras instâncias locais. O servidor escuta apenas no computador local. Os arquivos privados `.env` e `data/clinic.json` não são servidos pelo site.
+O `.env.example` usa a porta 3001 para evitar conflito com outras instâncias locais. O servidor escuta apenas no computador local. Os arquivos privados `.env` e `data/` não são servidos pelo site.
+
+Em produção, o login usa um nome de usuário e senha por conta. `APP_USERNAME` (padrão `admin`) e `APP_PASSWORD` identificam a conta principal. Para habilitar a segunda conta, configure `SECOND_USER_USERNAME` e `SECOND_USER_PASSWORD` nas variáveis do serviço Render; a senha deve ter pelo menos 16 caracteres. As duas contas têm as mesmas permissões, mas bases separadas. A segunda começa vazia e não vê nem altera os registros da conta principal. Não compartilhe senhas pelo chat nem as salve no repositório.
+
+Ao atualizar uma instalação que já tenha `DATA_DIR/clinic.json`, a primeira inicialização copia os dados existentes para o espaço da conta principal e mantém o arquivo original. A conta secundária inicia vazia. O arquivo local `data/clinic.json` do computador não é enviado automaticamente para o Render.
 
 O servidor localiza o arquivo `.env` automaticamente. Para ativar a Meta, copie `.env.example` para `.env`, preencha localmente `WHATSAPP_ACCESS_TOKEN` e os nomes exatos dos modelos aprovados, e informe o ID de telefone da Meta na linha principal, em **Configurações**. Nunca envie tokens pelo chat. Reinicie o servidor depois de alterar as variáveis; o estado da integração é exibido no sistema após o acesso.
 
@@ -59,12 +63,12 @@ Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente eleg�
 O arquivo `render.yaml` configura um serviço Node privado por senha, com disco persistente de 1 GB. O plano Starter e o disco são pagos conforme os preços atuais do Render. A criação do serviço e eventuais cobranças precisam ser aprovadas na sua conta Render.
 
 1. Conecte um repositório Git **privado** contendo esta aplicação ao Render e selecione o Blueprint `render.yaml`.
-2. Antes de liberar o serviço, defina `APP_PASSWORD` no painel do Render com uma senha aleatória de pelo menos 16 caracteres. `SESSION_SECRET` é gerado pelo Blueprint. Não use a mesma senha de outros serviços.
-3. O serviço falhará ao iniciar se `APP_PASSWORD`, `SESSION_SECRET` ou o disco persistente estiverem ausentes. A sessão usa cookie `HttpOnly`, `Secure` e `SameSite=Strict`, com validade de 12 horas.
-4. A primeira inicialização em produção cria um cadastro vazio no disco do Render. Os dados locais em `data/clinic.json` não são copiados nem alterados.
+2. No painel do Render, defina `APP_USERNAME` (ou use `admin`) e `APP_PASSWORD` para a conta principal. Para a segunda pessoa, defina `SECOND_USER_USERNAME` e `SECOND_USER_PASSWORD`. Cada senha deve ter pelo menos 16 caracteres; os nomes de usuário precisam ser diferentes.
+3. `SESSION_SECRET` é gerado pelo Blueprint. O serviço falhará ao iniciar se a senha principal, o segredo da sessão, o disco persistente ou apenas uma das variáveis da segunda conta estiver ausente. As sessões usam cookies `HttpOnly`, `Secure` e `SameSite=Strict`, com validade de 12 horas.
+4. O serviço separa os arquivos de dados por conta em `DATA_DIR/workspaces/`. Na atualização, os dados antigos de `DATA_DIR/clinic.json` vão para a conta principal; a segunda conta começa sem registros.
 5. Se usar WhatsApp Cloud API, configure as credenciais como variáveis secretas no Render; não as coloque no repositório.
 
-Este workspace ainda não está conectado a um repositório remoto. Antes de enviar código ao GitHub, confirme que `.env` e `data/clinic.json` permanecem fora do commit.
+Antes de enviar código ao GitHub, confirme que `.env` e `data/` permanecem fora do commit.
 
 ## API local
 
@@ -80,5 +84,5 @@ Este workspace ainda não está conectado a um repositório remoto. Antes de env
 
 ## Importante antes de usar em produção
 
-O login de produção protege o acesso básico, mas não torna o sistema pronto para uso clínico nem comprova conformidade com a LGPD. O armazenamento continua sendo um único arquivo JSON e não há contas individuais, autorização por função, trilha de auditoria, recuperação de senha ou rotina de backup/restauração. Antes de registrar dados reais, faça uma revisão profissional de segurança e privacidade, defina retenção e backups testados e avalie controles adicionais apropriados à clínica. Não migre dados reais sem essa revisão. Mantenha tokens fora do código e do navegador.
+O login de produção protege o acesso básico e separa os dados das duas contas, mas não torna o sistema pronto para uso clínico nem comprova conformidade com a LGPD. O armazenamento continua sendo um arquivo JSON por conta; não há autorização por função, trilha de auditoria, recuperação de senha ou rotina de backup/restauração. Antes de registrar dados reais, faça uma revisão profissional de segurança e privacidade, defina retenção e backups testados e avalie controles adicionais apropriados à clínica. Mantenha tokens fora do código e do navegador.
 "# COI-gestao-optometrica" 

@@ -15,6 +15,7 @@ let server;
 let startupError = "";
 let origin;
 let cookie;
+let secondCookie;
 
 async function unusedPort() {
   const listener = net.createServer();
@@ -55,13 +56,32 @@ before(async () => {
   port = await unusedPort();
   origin = `http://127.0.0.1:${port}`;
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "clareza-prod-auth-"));
+  fs.writeFileSync(path.join(dataDir, "clinic.json"), JSON.stringify({
+    patients: [{ id: "legacy-patient", name: "Paciente existente", phone: "(11) 99999-0002", lastExamDate: "", correction: "Monofocal", returnMonths: 12, whatsappConsent: false }],
+    appointments: [],
+    templates: [
+      { id: "appointment-reminder", type: "reminder", name: "Lembrete de consulta", body: "Olá, {nome}! Passando para lembrar da sua consulta no dia {data_consulta}, às {horario_consulta}. Se puder, traga seus óculos atuais. Para lentes de contato, siga a orientação da clínica antes do exame." },
+      { id: "annual-return", type: "return", name: "Convite para retorno", body: "Olá, {nome}! Já está na hora de cuidar da sua visão novamente. Seu último exame foi em {data_ultimo_exame}. Vamos agendar sua revisão? Será um prazer receber você!" }
+    ],
+    settings: {
+      clinicName: "Clareza",
+      professionalName: "Renato",
+      professionalRole: "Optometrista",
+      contactEmail: "",
+      whatsappNumbers: [{ id: "whatsapp-main", label: "Principal", number: "+55 77 988031344", phoneNumberId: "" }],
+      selectedWhatsappNumberId: "whatsapp-main"
+    }
+  }));
   server = spawn(process.execPath, [path.join(root, "server.js")], {
     cwd: root,
     env: {
       ...process.env,
       NODE_ENV: "production",
       PORT: String(port),
+      APP_USERNAME: "admin",
       APP_PASSWORD: password,
+      SECOND_USER_USERNAME: "atendente",
+      SECOND_USER_PASSWORD: "another strong test password 2026",
       SESSION_SECRET: secret,
       DATA_DIR: dataDir,
       WHATSAPP_ACCESS_TOKEN: "",
@@ -83,7 +103,7 @@ after(async () => {
   if (dataDir) fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test("production API requires a same-origin login and starts with no records", async () => {
+test("production API requires login and migrates existing records to the primary account", async () => {
   const dateHelpers = await fetch(`${origin}/date-utils.js`);
   assert.equal(dateHelpers.status, 200);
   assert.match(await dateHelpers.text(), /addMonthsClamped/);
@@ -96,21 +116,21 @@ test("production API requires a same-origin login and starts with no records", a
   const badOrigin = await fetch(`${origin}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password })
+    body: JSON.stringify({ username: "admin", password })
   });
   assert.equal(badOrigin.status, 403);
 
   const failedLogin = await api("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: "incorrect password" })
+    body: JSON.stringify({ username: "admin", password: "incorrect password" })
   });
   assert.equal(failedLogin.status, 401);
 
   const login = await api("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password })
+    body: JSON.stringify({ username: "admin", password })
   });
   assert.equal(login.status, 200);
   const setCookie = login.headers.get("set-cookie");
@@ -125,11 +145,14 @@ test("production API requires a same-origin login and starts with no records", a
   const stateResponse = await api("/api/state", { headers: { Cookie: `clareza_session=${cookie}` } });
   const state = await stateResponse.json();
   assert.equal(stateResponse.status, 200);
-  assert.deepEqual(state.patients, []);
+  assert.deepEqual(state.patients.map(patient => patient.id), ["legacy-patient"]);
   assert.deepEqual(state.appointments, []);
+  assert.equal(fs.existsSync(path.join(dataDir, "clinic.json")), true);
+  assert.equal(fs.existsSync(path.join(dataDir, "workspaces", "primary", "clinic.json")), true);
 
   const indexResponse = await fetch(`${origin}/`);
   const index = await indexResponse.text();
+  assert.match(index, /name="username"/);
   const correctionOptions = index.match(/name="correction">([\s\S]*?)<\/select>/)?.[1] || "";
   assert.match(correctionOptions, /<option>Monofocal<\/option>/);
   assert.match(correctionOptions, /<option>Bifocal<\/option>/);
@@ -144,6 +167,36 @@ test("production API requires a same-origin login and starts with no records", a
     assert.equal(createdResponse.status, 201);
     assert.equal((await createdResponse.json()).correction, correction);
   }
+});
+
+test("each account has an isolated patient workspace", async () => {
+  const login = await api("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "atendente", password: "another strong test password 2026" })
+  });
+  assert.equal(login.status, 200);
+  secondCookie = login.headers.get("set-cookie").match(/clareza_session=([^;]+)/)[1];
+
+  const emptyStateResponse = await api("/api/state", { headers: { Cookie: `clareza_session=${secondCookie}` } });
+  const emptyState = await emptyStateResponse.json();
+  assert.equal(emptyStateResponse.status, 200);
+  assert.deepEqual(emptyState.patients, []);
+
+  const created = await api("/api/patients", {
+    method: "POST",
+    headers: { Cookie: `clareza_session=${secondCookie}` },
+    body: JSON.stringify({ name: "Paciente da segunda conta", phone: "(11) 99999-8765" })
+  });
+  assert.equal(created.status, 201);
+
+  const primaryStateResponse = await api("/api/state", { headers: { Cookie: `clareza_session=${cookie}` } });
+  const primaryState = await primaryStateResponse.json();
+  assert.equal(primaryState.patients.length, 4);
+
+  const secondStateResponse = await api("/api/state", { headers: { Cookie: `clareza_session=${secondCookie}` } });
+  const secondState = await secondStateResponse.json();
+  assert.deepEqual(secondState.patients.map(patient => patient.name), ["Paciente da segunda conta"]);
 });
 
 test("messages screen previews templates and sends only with consent", async () => {

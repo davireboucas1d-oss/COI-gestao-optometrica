@@ -22,8 +22,9 @@
         <span class="brand-copy"><b>clareza</b><small>GESTÃO OPTOMÉTRICA</small></span>
       </a>
       <h1 id="login-title">Acesso privado</h1>
-      <p class="subtitle">Entre com a senha administrativa da clínica.</p>
+      <p class="subtitle">Entre com o seu usuário e a sua senha.</p>
       <form id="login-form">
+        <label class="form-field" for="login-username"><span>Usuário</span><input class="input-control" id="login-username" name="username" type="text" autocomplete="username" required value="admin"></label>
         <label class="form-field" for="login-password"><span>Senha</span><input class="input-control" id="login-password" name="password" type="password" autocomplete="current-password" required></label>
         <p class="auth-error" id="login-error" role="alert"></p>
         <button class="button button-primary auth-submit" type="submit">Entrar</button>
