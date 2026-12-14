@@ -28,7 +28,7 @@ Em **Configurações**, você pode cadastrar até 10 linhas da clínica (a lista
 
 O mesmo menu salva o e-mail de contato da clínica e o mostra no perfil lateral. Esse campo é informativo; o envio de e-mails a pacientes exige configurar um provedor de e-mail e cadastrar os e-mails dos pacientes.
 
-Em **Configurações > Backup dos dados**, baixe um arquivo antes de atualizar o serviço. No Render Free, os arquivos locais podem ser apagados em deploys ou reinícios; depois, restaure o backup na mesma conta. Cada conta tem seu próprio backup, e os arquivos contêm dados pessoais e clínicos: mantenha-os privados.
+Em **Configurações > Backup dos dados**, baixe um arquivo antes de atualizar o serviço. No Render Free, os arquivos locais podem ser apagados em deploys ou reinícios; depois, restaure o backup na mesma conta. O aviso registra apenas que o download foi solicitado (não confirma que o arquivo foi salvo): confira a pasta Downloads. Ele é separado por conta e navegador e recomenda um novo backup após 7 dias. Os arquivos contêm dados pessoais e clínicos: mantenha-os privados.
 
 ## WhatsApp
 
@@ -45,7 +45,7 @@ Os modelos da Meta precisam ser criados e aprovados antes do envio. Configure os
 - Lembrete: `{{1}}` nome, `{{2}}` data da consulta, `{{3}}` horário.
 - Retorno: `{{1}}` nome, `{{2}}` data do último exame.
 
-Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente elegível seja selecionado. O envio exige consentimento registrado. Lembretes ficam disponíveis para pacientes com consulta ativa; convites de retorno, para pacientes cujo retorno esteja próximo ou vencido. Sem credenciais da Cloud API, o WhatsApp abre com o texto salvo para revisão e envio manual. Com a API configurada, o sistema envia diretamente o modelo aprovado na Meta para o tipo escolhido; a prévia local pode diferir do conteúdo aprovado, então mantenha os modelos sincronizados. A automação de lembretes roda a cada minuto e envia quando a consulta estiver a até 24 horas, somente se a integração estiver configurada e o paciente tiver consentido.
+Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente elegível seja selecionado. O envio exige consentimento registrado. Lembretes ficam disponíveis para pacientes com consulta ativa; consultas canceladas ou marcadas como falta não recebem lembretes. Convites de retorno ficam disponíveis para pacientes cujo retorno esteja próximo ou vencido. Sem credenciais da Cloud API, o WhatsApp abre com o texto salvo para revisão e envio manual. Com a API configurada, o sistema envia diretamente o modelo aprovado na Meta para o tipo escolhido; a prévia local pode diferir do conteúdo aprovado, então mantenha os modelos sincronizados. A automação de lembretes roda a cada minuto e envia quando a consulta estiver a até 24 horas, somente se a integração estiver configurada e o paciente tiver consentido.
 
 ## Funcionalidades
 
@@ -53,7 +53,8 @@ Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente eleg�
 - Exclusão de pacientes e agendamentos com confirmação; ao excluir um paciente, seus prontuários e agendamentos vinculados também são removidos.
 - Cadastro em duas abas: dados do paciente e prontuário optométrico detalhado, com acuidade, lensometria, motilidade, reflexos, exames oculares e prescrição. Exames detalhados ficam no histórico e podem ser revistos ou atualizados.
 - Atalho para imprimir a planilha do prontuário optométrico com os dados do exame selecionado.
-- Agenda diária e semanal, atendimentos de 15, 30 ou 40 minutos, horários em intervalos de 15 minutos e bloqueio de sobreposição; o status permite confirmar ou cancelar, e a edição permite remarcar.
+- Agenda diária e semanal, atendimentos de 15, 30 ou 40 minutos, horários em intervalos de 15 minutos e bloqueio de sobreposição; ações rápidas permitem confirmar ou registrar falta, que também é contabilizada no período, e a edição permite remarcar ou cancelar.
+- Busca de pacientes sem distinção de acentos e com telefone pesquisável por dígitos, além de atalhos diretos para prontuário e novo agendamento.
 - Retornos calculados a partir do prazo individual de 6 ou 12 meses, com destaque para os próximos 30 dias e exames vencidos.
 - Modelos editáveis com `{nome}`, `{data_ultimo_exame}`, `{data_consulta}` e `{horario_consulta}`.
 - Painel com agenda do dia, confirmações, disponibilidade e pacientes prioritários.

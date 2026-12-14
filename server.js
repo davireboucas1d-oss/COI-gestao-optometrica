@@ -321,7 +321,7 @@ function validateAppointment(data,existingId) {
   if(!isValidDate(data.date))throw Object.assign(new Error("Informe uma data válida."),{status:400});
   if(!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(data.time))throw Object.assign(new Error("Escolha um horário válido em intervalos de 15 minutos."),{status:400});
   if(!["Consulta optométrica","Retorno / adaptação","Consulta rápida"].includes(data.type))throw Object.assign(new Error("Tipo de atendimento inválido."),{status:400});
-  if(!["pending","confirmed","cancelled"].includes(data.status||"pending"))throw Object.assign(new Error("Status inválido."),{status:400});
+  if(!["pending","confirmed","no-show","cancelled"].includes(data.status||"pending"))throw Object.assign(new Error("Status inválido."),{status:400});
   const [hours,minutes]=data.time.split(":").map(Number),start=hours*60+minutes,end=start+duration(data.type);
   if(start<8*60||end>18*60)throw Object.assign(new Error("A clínica atende das 08:00 às 18:00."),{status:400});
   if(data.status!=="cancelled") {
@@ -405,6 +405,7 @@ function renderMessage(body,patient,appointment) {
   return body.replace(/\{([^}]+)\}/g,(_,key)=>replacements[key]??"");
 }
 async function sendReminder(appointment) {
+  if(appointment.status==="no-show")throw Object.assign(new Error("Não é possível enviar lembrete para uma consulta marcada como falta."),{status:400});
   const patient=store.patients.find(item=>item.id===appointment.patientId);
   if(!patient?.whatsappConsent)throw Object.assign(new Error("O paciente não autorizou mensagens pelo WhatsApp."),{status:403});
   if(whatsappConfigured()) {
@@ -435,7 +436,7 @@ async function dispatchAutomaticReminders() {
   try {
     const now=new Date();
     for(const appointment of store.appointments) {
-      if(appointment.status==="cancelled"||appointment.reminderSentAt)continue;
+      if(["cancelled","no-show"].includes(appointment.status)||appointment.reminderSentAt)continue;
       if(appointment.reminderAttemptedAt&&now-Date.parse(appointment.reminderAttemptedAt)<15*60*1000)continue;
       const patient=store.patients.find(item=>item.id===appointment.patientId);
       if(!patient?.whatsappConsent)continue;
@@ -451,7 +452,10 @@ async function dispatchAutomaticReminders() {
 }
 async function handleApi(request,response,url) {
   const method=request.method,pathName=url.pathname;
-  if(pathName==="/api/auth/session"&&method==="GET")return json(response,200,{authenticated:process.env.NODE_ENV!=="production"||hasValidSession(request),authRequired:process.env.NODE_ENV==="production"});
+  if(pathName==="/api/auth/session"&&method==="GET") {
+    const authRequired=process.env.NODE_ENV==="production",session=authRequired?validSession(request):null;
+    return json(response,200,{authenticated:!authRequired||Boolean(session),authRequired,...(session?{accountId:session.userId}:{})});
+  }
   if(pathName==="/api/auth/login"&&method==="POST") {
     if(process.env.NODE_ENV!=="production")return json(response,404,{error:"Endpoint não encontrado."});
     if(loginIsLimited(request))return json(response,429,{error:"Muitas tentativas. Aguarde 15 minutos e tente novamente."});
@@ -539,6 +543,7 @@ async function handleApi(request,response,url) {
     const appointment=store.appointments.find(item=>item.id===decodeURIComponent(reminderMatch[1]));
     if(!appointment)return json(response,404,{error:"Agendamento não encontrado."});
     if(appointment.status==="cancelled")return json(response,400,{error:"Não é possível enviar lembrete para um horário cancelado."});
+    if(appointment.status==="no-show")return json(response,400,{error:"Não é possível enviar lembrete para uma consulta marcada como falta."});
     const result=await sendReminder(appointment);
     return json(response,200,{...result,message:result.mode==="manual"?"Revise e envie a mensagem aberta no WhatsApp.":"Lembrete enviado pelo WhatsApp."});
   }
@@ -554,6 +559,7 @@ async function handleApi(request,response,url) {
       appointment=store.appointments.find(item=>item.id===data.appointmentId&&item.patientId===patient.id);
       if(!appointment)return json(response,400,{error:"Selecione uma consulta deste paciente."});
       if(appointment.status==="cancelled")return json(response,400,{error:"Não é possível enviar lembrete para uma consulta cancelada."});
+      if(appointment.status==="no-show")return json(response,400,{error:"Não é possível enviar lembrete para uma consulta marcada como falta."});
     } else if(template.type==="return") {
       if(!isReturnDue(patient))return json(response,400,{error:"O prazo recomendado para retorno ainda não foi atingido."});
     } else {

@@ -8,6 +8,9 @@
 .clinical-modal .modal-header{margin-bottom:9px}
 .clinical-modal .modal-footer{position:sticky;bottom:-23px;z-index:4;background:#fff;padding:13px 0 2px}
 .row-actions{display:flex;align-items:center;gap:6px}
+.patient-quick-actions{display:flex;flex-wrap:wrap;gap:3px 8px;margin-top:5px}
+.patient-quick-action{border:0;padding:0;background:transparent;color:#5d8067;font-size:9px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.patient-quick-action:hover{color:#365d43}
 .row-action-button{border:0;border-radius:6px;background:#f3f7f3;color:#547760;padding:6px 8px;font-size:9px;font-weight:600}
 .row-action-delete,.button-danger{background:#fbefed;color:#a95f56}
 .row-action-delete:hover,.button-danger:hover{background:#f6e2df}

@@ -1,4 +1,6 @@
 const state = { patients: [], appointments: [], templates: [], settings: { clinicName:"Clareza", professionalName:"Renato", professionalRole:"Optometrista", contactEmail:"", whatsappNumbers:[{id:"whatsapp-main",label:"Principal",number:"+55 77 988031344",phoneNumberId:""}], selectedWhatsappNumberId:"whatsapp-main" }, whatsappConfigured: false, selectedTemplate: 0, agendaDate: new Date(), agendaMode: "day" };
+let backupAccountId = "local";
+const BACKUP_REMINDER_MS = 7 * 24 * 60 * 60 * 1000;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
@@ -12,6 +14,12 @@ const palette = ["avatar-teal","avatar-peach","avatar-lav","avatar-sage","avatar
 const avatar = (name,index=0) => `<span class="avatar ${palette[index%palette.length]}">${esc(initials(name))}</span>`;
 const patientFor = id => state.patients.find(patient=>patient.id===id);
 const durationFor = type => type.includes("adaptação") ? 15 : type.includes("rápida") ? 30 : 40;
+const normalizePatientSearch = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR");
+const appointmentStatusLabel = status => ({pending:"Aguardando",confirmed:"Confirmado","no-show":"Faltou",cancelled:"Cancelado"})[status]||"Aguardando";
+function appointmentHasStarted(appointment) {
+  const now=new Date(),time=`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+  return appointment.date<todayKey()||(appointment.date===todayKey()&&appointment.time<=time);
+}
 const CLINICAL_FIELDS = [
   "clinicalDate","anamnesis","personalHistory","familyHistory",
   "avFarOdSc","avFarOdCc","avFarOdPh","avFarOeSc","avFarOeCc","avFarOePh",
@@ -89,7 +97,8 @@ function renderDashboard() {
   $("#dashboard-empty").classList.toggle("hidden",today.length>0);
   $("#dashboard-appointments").innerHTML=today.slice(0,5).map((item,index)=>{
     const patient=patientFor(item.patientId);if(!patient)return "";
-    return `<div class="appointment-item"><div class="appointment-time">${esc(item.time)}</div><span class="appointment-track"></span><div class="appointment-person">${avatar(patient.name,index)}<span class="person-copy"><b>${esc(patient.name)}</b><small>${esc(item.type)} · ${durationFor(item.type)} min</small></span></div><button class="status-badge status-${esc(item.status)}" data-edit-appointment="${esc(item.id)}" title="Confirmar, remarcar ou cancelar">${item.status==="confirmed"?"Confirmado":item.status==="cancelled"?"Cancelado":"Aguardando"}</button></div>`;
+    const quickAction=appointmentHasStarted(item)&&item.status!=="no-show"?`<button type="button" class="appointment-quick-action appointment-quick-no-show" data-set-appointment-status="${esc(item.id)}" data-status="no-show">Registrar falta</button>`:item.status==="pending"?`<button type="button" class="appointment-quick-action" data-set-appointment-status="${esc(item.id)}" data-status="confirmed">Confirmar</button>`:"";
+    return `<div class="appointment-item"><div class="appointment-time">${esc(item.time)}</div><span class="appointment-track"></span><div class="appointment-person">${avatar(patient.name,index)}<span class="person-copy"><b>${esc(patient.name)}</b><small>${esc(item.type)} · ${durationFor(item.type)} min</small></span></div><div class="appointment-actions"><button type="button" class="status-badge status-${esc(item.status)}" data-edit-appointment="${esc(item.id)}" title="Editar ou reagendar consulta">${appointmentStatusLabel(item.status)}</button>${quickAction}</div></div>`;
   }).join("");
   const returns=returnPatients();
   $("#return-count-pill").textContent=`${returns.length} ${returns.length===1?"pendente":"pendentes"}`;
@@ -102,12 +111,16 @@ function renderWeekChart() {
   $("#week-chart").innerHTML=days.map((label,index)=>{const date=new Date(monday);date.setDate(monday.getDate()+index);const key=dateKey(date);const count=activeAppointments().filter(item=>item.date===key).length;const height=count?Math.max(14,Math.min(100,count*24)):4;return `<div class="day-bar ${key===todayKey()?"today":""}"><span class="bar-value">${count||""}</span><span class="bar-track"><i class="bar-fill" style="height:${height}%"></i></span><span class="day-label">${label}</span></div>`;}).join("");
 }
 function renderPatients() {
-  const search=($("#patient-search")?.value||"").toLocaleLowerCase("pt-BR"),filter=$("#patient-filter")?.value||"all";
+  const rawSearch=$("#patient-search")?.value||"",search=normalizePatientSearch(rawSearch.trim()),phoneSearch=rawSearch.replace(/\D/g,""),filter=$("#patient-filter")?.value||"all";
   const dueIds=new Set(returnPatients().map(item=>item.patient.id));
-  const patients=state.patients.filter(patient=>(filter==="all"||dueIds.has(patient.id))&&(`${patient.name} ${patient.phone}`.toLocaleLowerCase("pt-BR").includes(search))).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  const patients=state.patients.filter(patient=>{
+    const nameMatches=normalizePatientSearch(patient.name).includes(search);
+    const phoneMatches=phoneSearch&&String(patient.phone||"").replace(/\D/g,"").includes(phoneSearch);
+    return (filter==="all"||dueIds.has(patient.id))&&(nameMatches||phoneMatches);
+  }).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
   $("#patient-result-count").textContent=`${patients.length} ${patients.length===1?"paciente":"pacientes"}`;
   $("#patients-empty").classList.toggle("hidden",patients.length>0);
-  $("#patients-table").innerHTML=patients.map((patient,index)=>{const info=returnInfo(patient);return `<tr><td><span class="patient-cell">${avatar(patient.name,index)}<span><b>${esc(patient.name)}</b><small>${patient.birthDate?`Nasc. ${fmtShort(patient.birthDate)}`:"Cadastro ativo"}</small></span></span></td><td>${esc(patient.phone)}</td><td>${fmtDate(patient.lastExamDate)}</td><td>${esc(patient.correction||"—")}</td><td>${info.due?`<span class="${info.days<0?"due-over":info.days<=30?"due-soon":""}">${fmtDate(info.due)}</span>`:"—"}</td><td><div class="row-actions"><button type="button" class="row-action-button" data-edit-patient="${esc(patient.id)}" aria-label="Editar paciente">Editar</button><button type="button" class="row-action-button row-action-delete" data-delete-patient="${esc(patient.id)}" aria-label="Excluir paciente">Excluir</button></div></td></tr>`;}).join("");
+  $("#patients-table").innerHTML=patients.map((patient,index)=>{const info=returnInfo(patient);return `<tr><td><span class="patient-cell">${avatar(patient.name,index)}<span><b>${esc(patient.name)}</b><small>${patient.birthDate?`Nasc. ${fmtShort(patient.birthDate)}`:"Cadastro ativo"}</small><span class="patient-quick-actions"><button type="button" class="patient-quick-action" data-open-clinical="${esc(patient.id)}" aria-label="Abrir prontuário de ${esc(patient.name)}">Prontuário</button><button type="button" class="patient-quick-action" data-new-appointment-for="${esc(patient.id)}" aria-label="Agendar para ${esc(patient.name)}">Agendar</button></span></span></span></td><td>${esc(patient.phone)}</td><td>${fmtDate(patient.lastExamDate)}</td><td>${esc(patient.correction||"—")}</td><td>${info.due?`<span class="${info.days<0?"due-over":info.days<=30?"due-soon":""}">${fmtDate(info.due)}</span>`:"—"}</td><td><div class="row-actions"><button type="button" class="row-action-button" data-edit-patient="${esc(patient.id)}" aria-label="Editar paciente">Editar</button><button type="button" class="row-action-button row-action-delete" data-delete-patient="${esc(patient.id)}" aria-label="Excluir paciente">Excluir</button></div></td></tr>`;}).join("");
 }
 function renderReturns() {
   const items=returnPatients();$("#returns-empty").classList.toggle("hidden",items.length>0);
@@ -123,8 +136,10 @@ function renderAgenda() {
   const columns=`72px repeat(${days}, minmax(100px, 1fr))`;
   $("#calendar-header").style.gridTemplateColumns=columns;
   $("#calendar-header").innerHTML=`<div></div>${shown.map(day=>`<div class="calendar-day-heading ${dateKey(day)===todayKey()?"selected":""}">${new Intl.DateTimeFormat("pt-BR",{weekday:"short"}).format(day).replace(".","")}<b>${day.getDate()}</b></div>`).join("")}`;
+  const periodStart=dateKey(start),periodEnd=dateKey(end),missedCount=state.appointments.filter(item=>item.status==="no-show"&&item.date>=periodStart&&item.date<=periodEnd).length;
+  const missedIndicator=$("#agenda-missed-count");missedIndicator.textContent=`${missedCount} ${missedCount===1?"falta":"faltas"} no período`;missedIndicator.classList.toggle("hidden",missedCount===0);
   const hours=Array.from({length:10},(_,i)=>8+i);
-  $("#calendar-body").innerHTML=`<div class="calendar-grid"><div class="time-column">${hours.map(hour=>`<div class="time-label">${String(hour).padStart(2,"0")}:00</div>`).join("")}</div>${shown.map(day=>{const key=dateKey(day);return `<div class="day-column ${key===todayKey()?"selected":""}">${hours.map(()=>`<div class="hour-slot"></div>`).join("")}${activeAppointments().filter(item=>item.date===key).map(item=>{const patient=patientFor(item.patientId);if(!patient)return "";const [h,m]=item.time.split(":").map(Number);const top=((h-8)*60+m)/60*64;const height=durationFor(item.type)/60*64;return `<button class="calendar-event ${item.status==="pending"?"event-pending":""} ${item.status==="cancelled"?"event-cancelled":""}" style="--event-top:${top}px;--event-height:${height}px" data-edit-appointment="${esc(item.id)}"><b>${esc(item.time)} · ${esc(patient.name)}</b><span>${esc(item.type)}</span></button>`;}).join("")}</div>`;}).join("")}</div>`;
+  $("#calendar-body").innerHTML=`<div class="calendar-grid"><div class="time-column">${hours.map(hour=>`<div class="time-label">${String(hour).padStart(2,"0")}:00</div>`).join("")}</div>${shown.map(day=>{const key=dateKey(day);return `<div class="day-column ${key===todayKey()?"selected":""}">${hours.map(()=>`<div class="hour-slot"></div>`).join("")}${activeAppointments().filter(item=>item.date===key).map(item=>{const patient=patientFor(item.patientId);if(!patient)return "";const [h,m]=item.time.split(":").map(Number);const top=((h-8)*60+m)/60*64;const height=durationFor(item.type)/60*64;const statusClass=item.status==="pending"?"event-pending":item.status==="no-show"?"event-no-show":"";return `<button class="calendar-event ${statusClass}" style="--event-top:${top}px;--event-height:${height}px" data-edit-appointment="${esc(item.id)}" title="Editar ou reagendar consulta"><b>${esc(item.time)} · ${esc(patient.name)}</b><span>${esc(item.type)} · ${appointmentStatusLabel(item.status)}</span></button>`;}).join("")}</div>`;}).join("")}</div>`;
   $("#calendar-body .calendar-grid").style.gridTemplateColumns=columns;
 }
 function renderTemplates() {
@@ -138,7 +153,7 @@ function eligibleMessagePatients(template) {
   const consented=state.patients.filter(patient=>patient.whatsappConsent);
   if(template.type==="return")return consented.filter(patient=>returnInfo(patient).days!==null&&returnInfo(patient).days<=30).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
   if(template.type==="reminder"){
-    const appointmentPatientIds=new Set(activeAppointments().map(appointment=>appointment.patientId));
+    const appointmentPatientIds=new Set(activeAppointments().filter(appointment=>appointment.status!=="no-show").map(appointment=>appointment.patientId));
     return consented.filter(patient=>appointmentPatientIds.has(patient.id)).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
   }
   return [];
@@ -158,7 +173,7 @@ function renderMessageAppointments() {
   const isReminder=template?.type==="reminder";
   field.classList.toggle("hidden",!isReminder);
   const patient=patientFor($("#message-patient").value);
-  const appointments=isReminder&&patient?activeAppointments().filter(item=>item.patientId===patient.id).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)):[];
+  const appointments=isReminder&&patient?activeAppointments().filter(item=>item.patientId===patient.id&&item.status!=="no-show").sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)):[];
   const current=select.value;
   select.innerHTML=`<option value="">Selecione uma consulta</option>${appointments.map(item=>`<option value="${esc(item.id)}">${fmtDate(item.date)} · ${esc(item.time)} · ${esc(item.type)}</option>`).join("")}`;
   select.disabled=!appointments.length;
@@ -171,7 +186,7 @@ function messageTemplateDirty() {
 }
 function updateMessageEditorState() {
   const template=state.templates[state.selectedTemplate],dirty=messageTemplateDirty(),patient=patientFor($("#message-patient").value);
-  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id&&item.status!=="cancelled");
+  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id&&!["cancelled","no-show"].includes(item.status));
   $("#save-message").textContent=dirty?"Alterações não salvas":"Modelo salvo";
   $("#save-template").disabled=!dirty;
   $("#message-mode").textContent=state.whatsappConfigured?"API oficial":"Revisão manual";
@@ -275,7 +290,7 @@ function selectClinicalRecord(patient=null,recordId="") {
   select.value=selectedId;
   setClinicalRecord(records.find(record=>record.id===selectedId)||null,patient);
 }
-function openPatient(patient=null) {
+function openPatient(patient=null,tab="details") {
   const form=$("#patient-form"),correctionSelect=form.elements.correction;
   correctionSelect.querySelectorAll("[data-legacy-correction]").forEach(option=>option.remove());
   form.reset();
@@ -286,7 +301,7 @@ function openPatient(patient=null) {
   }
   form.elements.id.value=patient?.id||"";
   $("#patient-modal-title").textContent=patient?"Editar paciente":"Novo paciente";
-  showPatientTab("details");
+  showPatientTab(tab);
   if(patient)for(const key of ["name","phone","birthDate","lastExamDate","correction","returnMonths","notes","observations","responsible","documentNumber","address"])if(form.elements[key])form.elements[key].value=patient[key]??"";
   form.elements.whatsappConsent.checked=Boolean(patient?.whatsappConsent);
   const history=patient?.examHistory?.length?patient.examHistory:patient?.lastExamDate?[{date:patient.lastExamDate,correction:patient.correction,notes:patient.notes}]:[];
@@ -304,16 +319,17 @@ function fillTimeOptions(date,appointmentId="") {
   select.innerHTML=available.map(time=>`<option value="${time}">${time}</option>`).join("");
   if(current&&available.includes(current))select.value=current;
 }
-function openAppointment(appointment=null) {
+function openAppointment(appointment=null,preselectedPatientId="") {
   const form=$("#appointment-form");form.reset();form.elements.id.value=appointment?.id||"";
   $("#appointment-modal-title").textContent=appointment?"Editar agendamento":"Novo agendamento";
   $("#delete-appointment").classList.toggle("hidden",!appointment);
   form.elements.patientId.innerHTML=state.patients.slice().sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")).map(patient=>`<option value="${esc(patient.id)}">${esc(patient.name)}</option>`).join("");
-  form.elements.date.value=appointment?.date||dateKey(state.agendaDate);
+  form.elements.date.value=appointment?.date||(preselectedPatientId?todayKey():dateKey(state.agendaDate));
   form.elements.type.value=appointment?.type||"Consulta optométrica";
   form.elements.status.value=appointment?.status||"pending";form.elements.notes.value=appointment?.notes||"";
   fillTimeOptions(form.elements.date.value,appointment?.id);
   if(appointment){form.elements.time.innerHTML+=`<option value="${esc(appointment.time)}">${esc(appointment.time)}</option>`;form.elements.time.value=appointment.time;form.elements.patientId.value=appointment.patientId;}
+  else if(preselectedPatientId)form.elements.patientId.value=preselectedPatientId;
   $("#appointment-modal").showModal();
 }
 async function savePatient(event) {
@@ -369,6 +385,17 @@ async function saveAppointment(event) {
   try{const id=data.id;delete data.id;const result=await request(id?`/api/appointments/${encodeURIComponent(id)}`:"/api/appointments",{method:id?"PUT":"POST",body:JSON.stringify(data)});await loadState();$("#appointment-modal").close();toast(id?"Agendamento atualizado.":"Horário reservado com sucesso.");}
   catch(error){toast(error.message,true);if(error.message.includes("ocupado"))fillTimeOptions($("#appointment-form").elements.date.value,$("#appointment-form").elements.id.value);}
 }
+async function setAppointmentStatus(appointmentId,status) {
+  const appointment=state.appointments.find(item=>item.id===appointmentId);
+  if(!appointment){toast("Agendamento não encontrado. Atualize a agenda.",true);return;}
+  if(!["confirmed","no-show"].includes(status)){toast("Status de agendamento inválido.",true);return;}
+  try{
+    const {id,...data}=appointment;
+    await request(`/api/appointments/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify({...data,status})});
+    await loadState();
+    toast(status==="confirmed"?"Consulta confirmada.":"Falta registrada.");
+  }catch(error){toast(error.message,true);}
+}
 async function deleteAppointment(appointmentId) {
   const appointment=state.appointments.find(item=>item.id===appointmentId);if(!appointment)return;
   const patient=patientFor(appointment.patientId);
@@ -389,6 +416,31 @@ async function saveSettings(event) {
     state.settings=saved;renderAll();toast("Configurações salvas.");
   } catch(error) { toast(error.message,true); }
 }
+function backupStatusKey() { return `clareza.backupLastRequested:${backupAccountId}`; }
+function renderBackupStatus() {
+  const status=$("#backup-status");
+  try{
+    const value=localStorage.getItem(backupStatusKey());
+    if(!value){
+      status.textContent="Nenhum backup foi solicitado neste navegador para esta conta. Baixe um antes de atualizar.";
+      status.classList.add("backup-status-warning");status.classList.remove("backup-status-ok");
+      return;
+    }
+    const timestamp=Date.parse(value);
+    if(!Number.isFinite(timestamp)){
+      status.textContent="Não foi possível verificar a data do último backup. Confira os Downloads e gere outro antes de atualizar.";
+      status.classList.add("backup-status-warning");status.classList.remove("backup-status-ok");
+      return;
+    }
+    const formatted=new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"}).format(timestamp);
+    const overdue=Date.now()-timestamp>=BACKUP_REMINDER_MS;
+    status.textContent=overdue?`Último backup solicitado em ${formatted}. Baixe um novo antes de atualizar.`:`Último backup solicitado em ${formatted}.`;
+    status.classList.toggle("backup-status-warning",overdue);status.classList.toggle("backup-status-ok",!overdue);
+  }catch{
+    status.textContent="Não foi possível verificar o backup neste navegador. Confira a pasta Downloads antes de atualizar.";
+    status.classList.add("backup-status-warning");status.classList.remove("backup-status-ok");
+  }
+}
 async function downloadBackup() {
   try {
     const data=await request("/api/state");
@@ -397,7 +449,16 @@ async function downloadBackup() {
     const link=document.createElement("a");
     link.href=url;link.download=`clareza-backup-${todayKey()}.json`;document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-    toast("Backup baixado. Guarde o arquivo em local seguro.");
+    try{
+      localStorage.setItem(backupStatusKey(),new Date().toISOString());
+      renderBackupStatus();
+      toast("Download do backup iniciado. Confira se o arquivo foi salvo.");
+    }catch{
+      const status=$("#backup-status");
+      status.textContent="O backup foi gerado, mas não foi possível salvar o lembrete neste navegador. Confira a pasta Downloads.";
+      status.classList.add("backup-status-warning");status.classList.remove("backup-status-ok");
+      toast("Backup gerado; confira os Downloads. O lembrete não pôde ser salvo.",true);
+    }
   } catch(error) { toast(error.message,true); }
 }
 async function restoreBackup(event) {
@@ -423,7 +484,7 @@ async function sendReturn(patientId) {
 }
 async function sendSelectedMessage() {
   const template=state.templates[state.selectedTemplate],patient=patientFor($("#message-patient").value);
-  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id&&item.status!=="cancelled");
+  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id&&!["cancelled","no-show"].includes(item.status));
   if(!template||!patient?.whatsappConsent){toast("Selecione um paciente com consentimento para mensagens.",true);return;}
   if(template.type==="reminder"&&!appointment){toast("Selecione uma consulta válida para o lembrete.",true);return;}
   if(state.whatsappConfigured&&!window.confirm(`Enviar o modelo aprovado para ${patient.name} agora?`))return;
@@ -452,8 +513,11 @@ document.addEventListener("click",async event=>{
   if(target.dataset.action==="new-patient")openPatient();
   if(target.dataset.action==="new-appointment"){if(!state.patients.length){toast("Cadastre um paciente antes de agendar.",true);showView("patients");}else openAppointment();}
   if(target.dataset.editPatient){const patient=patientFor(target.dataset.editPatient);if(patient)openPatient(patient);}
+  if(target.dataset.openClinical){const patient=patientFor(target.dataset.openClinical);if(patient)openPatient(patient,"clinical");}
+  if(target.dataset.newAppointmentFor){const patient=patientFor(target.dataset.newAppointmentFor);if(patient){showView("agenda");openAppointment(null,patient.id);}}
   if(target.dataset.deletePatient)deletePatient(target.dataset.deletePatient);
   if(target.dataset.editAppointment){const appointment=state.appointments.find(item=>item.id===target.dataset.editAppointment);if(appointment)openAppointment(appointment);}
+  if(target.dataset.setAppointmentStatus)setAppointmentStatus(target.dataset.setAppointmentStatus,target.dataset.status);
   if(target.id==="delete-appointment")deleteAppointment($("#appointment-form").elements.id.value);
   if(target.dataset.sendReturn)sendReturn(target.dataset.sendReturn);
   if(target.dataset.templateIndex!==undefined){state.selectedTemplate=Number(target.dataset.templateIndex);renderTemplates();}
@@ -494,6 +558,8 @@ async function initializeApp() {
   try {
     const session=await request("/api/auth/session");
     if(session.authRequired&&!session.authenticated){$("#auth-screen").classList.remove("hidden");return;}
+    backupAccountId=session.accountId||"local";
+    renderBackupStatus();
     $("#app-shell").classList.remove("hidden");
     $("#logout-button").classList.toggle("hidden",!session.authRequired);
     await loadState();
@@ -509,6 +575,9 @@ $("#login-form").addEventListener("submit",async event=>{
   button.disabled=true;
   try {
     await request("/api/auth/login",{method:"POST",body:JSON.stringify({username:form.elements.username.value,password:form.elements.password.value})});
+    const session=await request("/api/auth/session");
+    backupAccountId=session.accountId||"local";
+    renderBackupStatus();
     form.reset();
     $("#auth-screen").classList.add("hidden");
     $("#app-shell").classList.remove("hidden");

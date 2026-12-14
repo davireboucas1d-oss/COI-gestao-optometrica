@@ -117,6 +117,8 @@ test("production API requires login and migrates existing records to the primary
 
   const unauthenticated = await api("/api/state");
   assert.equal(unauthenticated.status, 401);
+  const anonymousSession = await api("/api/auth/session");
+  assert.deepEqual(await anonymousSession.json(), { authenticated: false, authRequired: true });
 
   const badOrigin = await fetch(`${origin}/api/auth/login`, {
     method: "POST",
@@ -145,7 +147,7 @@ test("production API requires login and migrates existing records to the primary
   cookie = setCookie.match(/clareza_session=([^;]+)/)[1];
 
   const session = await api("/api/auth/session", { headers: { Cookie: `clareza_session=${cookie}` } });
-  assert.deepEqual(await session.json(), { authenticated: true, authRequired: true });
+  assert.deepEqual(await session.json(), { authenticated: true, authRequired: true, accountId: "primary" });
 
   const stateResponse = await api("/api/state", { headers: { Cookie: `clareza_session=${cookie}` } });
   const state = await stateResponse.json();
@@ -208,6 +210,8 @@ test("each account has an isolated patient workspace", async () => {
   });
   assert.equal(login.status, 200);
   secondCookie = login.headers.get("set-cookie").match(/clareza_session=([^;]+)/)[1];
+  const session = await api("/api/auth/session", { headers: { Cookie: `clareza_session=${secondCookie}` } });
+  assert.deepEqual(await session.json(), { authenticated: true, authRequired: true, accountId: "secondary" });
 
   const emptyStateResponse = await api("/api/state", { headers: { Cookie: `clareza_session=${secondCookie}` } });
   const emptyState = await emptyStateResponse.json();
@@ -275,6 +279,25 @@ test("messages screen previews templates and sends only with consent", async () 
     assert.equal(reminderResult.mode, "manual");
     assert.match(new URL(reminderResult.url).searchParams.get("text"), /17:00/);
 
+    const markedNoShow = await api(`/api/appointments/${encodeURIComponent(appointment.id)}`, {
+      method: "PUT",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ ...appointment, status: "no-show" })
+    });
+    assert.equal(markedNoShow.status, 200);
+    assert.equal((await markedNoShow.json()).status, "no-show");
+    const blockedReminder = await api(`/api/messages/reminder/${encodeURIComponent(appointment.id)}`, {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` }
+    });
+    assert.equal(blockedReminder.status, 400);
+    const blockedMessage = await api("/api/messages/send", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ patientId: patient.id, templateId: "appointment-reminder", appointmentId: appointment.id })
+    });
+    assert.equal(blockedMessage.status, 400);
+
     const noConsentResponse = await api("/api/patients", {
       method: "POST",
       headers: { Cookie: `clareza_session=${cookie}` },
@@ -326,6 +349,8 @@ test("local development mode remains available without authentication", async ()
     assert.equal(ready, true, `Local server did not start: ${localServerError}`);
     const session = await fetch(`${localOrigin}/api/auth/session`);
     assert.deepEqual(await session.json(), { authenticated: true, authRequired: false });
+    const sessionWithUnusedCookie = await fetch(`${localOrigin}/api/auth/session`, { headers: { Cookie: "clareza_session=unused" } });
+    assert.deepEqual(await sessionWithUnusedCookie.json(), { authenticated: true, authRequired: false });
     const stateResponse = await fetch(`${localOrigin}/api/state`);
     const state = await stateResponse.json();
     assert.equal(stateResponse.status, 200);
