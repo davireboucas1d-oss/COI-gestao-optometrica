@@ -39,7 +39,7 @@ Os modelos da Meta precisam ser criados e aprovados antes do envio. Configure os
 - Lembrete: `{{1}}` nome, `{{2}}` data da consulta, `{{3}}` horário.
 - Retorno: `{{1}}` nome, `{{2}}` data do último exame.
 
-Com as credenciais ausentes, o botão de convite abre uma conversa no WhatsApp com o texto preenchido; a pessoa da recepção revisa e envia manualmente. A automação de lembretes roda a cada minuto e envia quando a consulta estiver a até 24 horas, somente se a integração estiver configurada e o paciente tiver consentido. O envio manual e automático também respeita o consentimento registrado.
+Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente elegível seja selecionado. O envio exige consentimento registrado. Lembretes ficam disponíveis para pacientes com consulta ativa; convites de retorno, para pacientes cujo retorno esteja próximo ou vencido. Sem credenciais da Cloud API, o WhatsApp abre com o texto salvo para revisão e envio manual. Com a API configurada, o sistema envia diretamente o modelo aprovado na Meta para o tipo escolhido; a prévia local pode diferir do conteúdo aprovado, então mantenha os modelos sincronizados. A automação de lembretes roda a cada minuto e envia quando a consulta estiver a até 24 horas, somente se a integração estiver configurada e o paciente tiver consentido.
 
 ## Funcionalidades
 

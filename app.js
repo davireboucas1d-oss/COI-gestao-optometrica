@@ -132,6 +132,73 @@ function renderTemplates() {
   $("#template-list").innerHTML=templates.map((template,index)=>`<button class="template-choice ${index===state.selectedTemplate?"active":""}" data-template-index="${index}"><span>${index===0?"◷":"♡"}</span><span><b>${esc(template.name)}</b><small>${esc(template.type==="reminder"?"Lembrete de consulta":"Convite de retorno")}</small></span></button>`).join("");
   const selected=templates[state.selectedTemplate];if(!selected)return;
   $("#template-title").textContent=selected.name;$("#template-name").value=selected.name;$("#template-body").value=selected.body;
+  renderMessagePanel();
+}
+function eligibleMessagePatients(template) {
+  const consented=state.patients.filter(patient=>patient.whatsappConsent);
+  if(template.type==="return")return consented.filter(patient=>returnInfo(patient).days!==null&&returnInfo(patient).days<=30).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  if(template.type==="reminder"){
+    const appointmentPatientIds=new Set(activeAppointments().map(appointment=>appointment.patientId));
+    return consented.filter(patient=>appointmentPatientIds.has(patient.id)).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  }
+  return [];
+}
+function renderMessageRecipients() {
+  const template=state.templates[state.selectedTemplate],select=$("#message-patient"),current=select.value;
+  const patients=template?eligibleMessagePatients(template):[];
+  select.innerHTML=`<option value="">Selecione um paciente</option>${patients.map(patient=>`<option value="${esc(patient.id)}">${esc(patient.name)} · ${esc(patient.phone)}</option>`).join("")}`;
+  select.disabled=!patients.length;
+  if(patients.some(patient=>patient.id===current))select.value=current;
+  const hint=$("#message-audience-hint");
+  if(!patients.length)hint.textContent=template?.type==="return"?"Não há pacientes com retorno próximo ou vencido e consentimento registrado.":"Não há pacientes autorizados com consulta ativa.";
+  else hint.textContent=template?.type==="return"?"Lista limitada a pacientes autorizados com retorno próximo ou vencido.":"Lista limitada a pacientes autorizados com consulta ativa.";
+}
+function renderMessageAppointments() {
+  const template=state.templates[state.selectedTemplate],field=$("#message-appointment-field"),select=$("#message-appointment");
+  const isReminder=template?.type==="reminder";
+  field.classList.toggle("hidden",!isReminder);
+  const patient=patientFor($("#message-patient").value);
+  const appointments=isReminder&&patient?activeAppointments().filter(item=>item.patientId===patient.id).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)):[];
+  const current=select.value;
+  select.innerHTML=`<option value="">Selecione uma consulta</option>${appointments.map(item=>`<option value="${esc(item.id)}">${fmtDate(item.date)} · ${esc(item.time)} · ${esc(item.type)}</option>`).join("")}`;
+  select.disabled=!appointments.length;
+  if(appointments.some(item=>item.id===current))select.value=current;
+  else if(appointments.length)select.value=appointments[0].id;
+}
+function messageTemplateDirty() {
+  const template=state.templates[state.selectedTemplate];
+  return Boolean(template&&($("#template-name").value.trim()!==template.name||$("#template-body").value!==template.body));
+}
+function updateMessageEditorState() {
+  const template=state.templates[state.selectedTemplate],dirty=messageTemplateDirty(),patient=patientFor($("#message-patient").value);
+  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id&&item.status!=="cancelled");
+  $("#save-message").textContent=dirty?"Alterações não salvas":"Modelo salvo";
+  $("#save-template").disabled=!dirty;
+  $("#message-mode").textContent=state.whatsappConfigured?"API oficial":"Revisão manual";
+  $("#message-send-hint").textContent=state.whatsappConfigured
+    ?"O envio é direto e usa o modelo aprovado na Meta para este tipo de mensagem; a prévia pode diferir do texto aprovado."
+    :"O WhatsApp abrirá com o texto salvo para você revisar antes de enviar.";
+  $("#send-message").textContent=state.whatsappConfigured?"Enviar pela API oficial":"Abrir WhatsApp para revisar";
+  $("#send-message").disabled=dirty||!template||!patient||!patient.whatsappConsent||(template.type==="reminder"&&!appointment);
+}
+function renderMessagePreview() {
+  const template=state.templates[state.selectedTemplate];if(!template)return;
+  $("#message-manual-fallback").classList.add("hidden");
+  const patient=patientFor($("#message-patient").value);
+  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id);
+  const exampleAppointmentDate=new Date();exampleAppointmentDate.setDate(exampleAppointmentDate.getDate()+7);
+  const previewPatient=patient||{name:"Mariana Exemplo",lastExamDate:"2025-06-15"};
+  const previewAppointment=appointment||(!patient?{date:dateKey(exampleAppointmentDate),time:"09:00"}:null);
+  const replacements={nome:previewPatient.name,data_ultimo_exame:previewPatient.lastExamDate||"não informado",data_consulta:previewAppointment?.date||"",horario_consulta:previewAppointment?.time||""};
+  $("#message-preview").textContent=$("#template-body").value.replace(/\{([^}]+)\}/g,(_,key)=>replacements[key]??"");
+  $("#message-preview-caption").textContent=patient?`Prévia para ${patient.name}; ainda não enviada.`:"Exemplo fictício — não será enviado.";
+  updateMessageEditorState();
+}
+function renderMessagePanel() {
+  renderMessageRecipients();
+  renderMessageAppointments();
+  $("#message-manual-fallback").classList.add("hidden");
+  renderMessagePreview();
 }
 
 function showView(name) {
@@ -292,6 +359,26 @@ async function sendReturn(patientId) {
   try{const result=await request(`/api/messages/return/${encodeURIComponent(patientId)}`,{method:"POST"});if(result.url){if(popup)popup.location.href=result.url;toast("Conversa aberta no WhatsApp. Revise e envie a mensagem.");}else{popup?.close();toast(result.message||"Convite enviado.");}}
   catch(error){popup?.close();toast(error.message,true);}
 }
+async function sendSelectedMessage() {
+  const template=state.templates[state.selectedTemplate],patient=patientFor($("#message-patient").value);
+  const appointment=state.appointments.find(item=>item.id===$("#message-appointment").value&&item.patientId===patient?.id&&item.status!=="cancelled");
+  if(!template||!patient?.whatsappConsent){toast("Selecione um paciente com consentimento para mensagens.",true);return;}
+  if(template.type==="reminder"&&!appointment){toast("Selecione uma consulta válida para o lembrete.",true);return;}
+  if(state.whatsappConfigured&&!window.confirm(`Enviar o modelo aprovado para ${patient.name} agora?`))return;
+  const popup=state.whatsappConfigured?null:window.open("about:blank","_blank");
+  const fallback=$("#message-manual-fallback");
+  fallback.classList.add("hidden");
+  $("#send-message").disabled=true;
+  try{
+    const result=await request("/api/messages/send",{method:"POST",body:JSON.stringify({patientId:patient.id,templateId:template.id,appointmentId:appointment?.id})});
+    if(result.url){
+      fallback.href=result.url;fallback.classList.remove("hidden");
+      if(popup){popup.location.href=result.url;fallback.classList.add("hidden");toast("WhatsApp aberto. Revise o texto e envie a mensagem.");}
+      else toast("O navegador bloqueou a nova janela. Use o link para abrir o WhatsApp.",true);
+    }else{popup?.close();toast(result.message||"Mensagem enviada pelo WhatsApp.");}
+  }catch(error){popup?.close();toast(error.message,true);}
+  finally{updateMessageEditorState();}
+}
 function contactWa(phone,text) { const number=String(phone||"").replace(/\D/g,"");window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`,"_blank","noopener,noreferrer"); }
 
 document.addEventListener("click",async event=>{
@@ -308,6 +395,7 @@ document.addEventListener("click",async event=>{
   if(target.id==="delete-appointment")deleteAppointment($("#appointment-form").elements.id.value);
   if(target.dataset.sendReturn)sendReturn(target.dataset.sendReturn);
   if(target.dataset.templateIndex!==undefined){state.selectedTemplate=Number(target.dataset.templateIndex);renderTemplates();}
+  if(target.id==="send-message")sendSelectedMessage();
   if(target.dataset.agendaMode){state.agendaMode=target.dataset.agendaMode;$$("[data-agenda-mode]").forEach(button=>button.classList.toggle("active",button===target));renderAgenda();}
   if(target.hasAttribute("data-close"))target.closest("dialog").close();
   if(target.id==="date-today"){state.agendaDate=new Date();renderAgenda();}
@@ -316,7 +404,7 @@ document.addEventListener("click",async event=>{
   if(target.id==="save-template"){const template=state.templates[state.selectedTemplate];if(!template)return;try{await request(`/api/templates/${encodeURIComponent(template.id)}`,{method:"PUT",body:JSON.stringify({name:$("#template-name").value,body:$("#template-body").value})});await loadState();toast("Modelo atualizado.");}catch(error){toast(error.message,true);}}
   if(target.id==="add-whatsapp-number"){const numbers=readWhatsappNumbers();if(numbers.length>=10){toast("Você pode cadastrar até 10 números.",true);return;}const selected=$('input[name="primaryWhatsappNumber"]:checked')?.value||numbers[0]?.id||"";const newId=`whatsapp-${Date.now()}-${Math.floor(Math.random()*1_000_000)}`;numbers.push({id:newId,label:`WhatsApp ${numbers.length+1}`,number:"",phoneNumberId:""});renderWhatsappNumbers(numbers,selected||newId);}
   if(target.dataset.removeWhatsapp){const numbers=readWhatsappNumbers().filter(number=>number.id!==target.dataset.removeWhatsapp);const selected=$('input[name="primaryWhatsappNumber"]:checked')?.value;renderWhatsappNumbers(numbers,numbers.some(number=>number.id===selected)?selected:numbers[0]?.id||"");}
-  if(target.classList.contains("variable-chip")){const field=$("#template-body"),variable=target.dataset.insert,start=field.selectionStart,end=field.selectionEnd;field.setRangeText(variable,start,end,"end");field.focus();}
+  if(target.classList.contains("variable-chip")){const field=$("#template-body"),variable=target.dataset.insert,start=field.selectionStart,end=field.selectionEnd;field.setRangeText(variable,start,end,"end");field.focus();renderMessagePreview();}
 });
 $("#settings-form").addEventListener("submit",saveSettings);
 $("#patient-form").addEventListener("submit",savePatient);
@@ -325,6 +413,10 @@ $("#patient-form").addEventListener("input",event=>{if(["name","birthDate","phon
 $("#appointment-form").addEventListener("submit",saveAppointment);
 $("#patient-search").addEventListener("input",renderPatients);
 $("#patient-filter").addEventListener("change",renderPatients);
+$("#template-name").addEventListener("input",updateMessageEditorState);
+$("#template-body").addEventListener("input",renderMessagePreview);
+$("#message-patient").addEventListener("change",()=>{renderMessageAppointments();renderMessagePreview();});
+$("#message-appointment").addEventListener("change",renderMessagePreview);
 $("#appointment-form").elements.date.addEventListener("change",event=>fillTimeOptions(event.target.value,$("#appointment-form").elements.id.value));
 $("#appointment-form").elements.type.addEventListener("change",()=>fillTimeOptions($("#appointment-form").elements.date.value,$("#appointment-form").elements.id.value));
 $("#patient-form").elements.phone.addEventListener("input",event=>{const digits=event.target.value.replace(/\D/g,"").slice(0,11);event.target.value=digits.length>10?`(${digits.slice(0,2)}) ${digits.slice(2,7)}-${digits.slice(7)}`:digits.length>6?`(${digits.slice(0,2)}) ${digits.slice(2,6)}-${digits.slice(6)}`:digits.length>2?`(${digits.slice(0,2)}) ${digits.slice(2)}`:digits;});

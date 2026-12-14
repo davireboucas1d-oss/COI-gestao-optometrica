@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./settings.css">
   <link rel="stylesheet" href="./clinical.css">
   <link rel="stylesheet" href="./auth.css">
+  <link rel="stylesheet" href="./messages.css">
 </head>
 <body>
   <main class="auth-screen hidden" id="auth-screen">
@@ -92,8 +93,46 @@
 
         <section class="view" id="view-messages">
           <div class="section-heading"><div><div class="eyebrow">CONVERSAS COM CUIDADO</div><h1>Mensagens</h1><p class="subtitle">Personalize seus convites e lembretes de atendimento.</p></div></div>
-          <div class="info-banner"><span>◉</span><p>Para envio automático pela API oficial, configure suas credenciais no <code>.env</code> e aprove os modelos no WhatsApp Manager. Sem integração, você pode iniciar a conversa pelo WhatsApp Web.</p></div>
-          <div class="message-layout"><div class="template-list" id="template-list"></div><div class="panel editor-panel"><div class="panel-heading"><div><h2 id="template-title">Modelo de mensagem</h2><p>Use variáveis para personalizar cada conversa.</p></div><span class="pill pill-success">Ativo</span></div><label class="field-label" for="template-name">Nome do modelo</label><input id="template-name" class="input-control" maxlength="60"><label class="field-label" for="template-body">Mensagem</label><textarea id="template-body" class="input-control template-textarea" rows="8"></textarea><div class="variable-help">Variáveis disponíveis: <button class="variable-chip" data-insert="{nome}">{nome}</button><button class="variable-chip" data-insert="{data_ultimo_exame}">{data_ultimo_exame}</button><button class="variable-chip" data-insert="{data_consulta}">{data_consulta}</button><button class="variable-chip" data-insert="{horario_consulta}">{horario_consulta}</button></div><div class="editor-footer"><span id="save-message" class="save-message">Edite e salve seu modelo</span><button class="button button-primary" id="save-template">Salvar modelo</button></div></div></div>
+          <div class="info-banner"><span>◉</span><p>Envie apenas para pacientes que autorizaram mensagens. Com a API oficial configurada, o modelo aprovado da Meta é enviado diretamente; sem ela, o WhatsApp abre para revisão manual.</p></div>
+          <div class="message-layout">
+            <aside class="message-template-column">
+              <div class="template-list" id="template-list" aria-label="Modelos de mensagem"></div>
+              <p class="message-template-note">Escolha um modelo para editar, visualizar e preparar o envio.</p>
+            </aside>
+            <section class="panel editor-panel message-editor-panel">
+              <div class="panel-heading"><div><h2 id="template-title">Modelo de mensagem</h2><p>Personalize o texto e confira a prévia antes de enviar.</p></div><span class="pill pill-success">Editável</span></div>
+              <label class="field-label" for="template-name">Nome do modelo</label>
+              <input id="template-name" class="input-control" maxlength="60">
+              <label class="field-label" for="template-body">Texto da mensagem</label>
+              <textarea id="template-body" class="input-control template-textarea" rows="8"></textarea>
+              <div class="message-variable-tools">
+                <div><b>Inserir variável</b><span>Clique para inserir no ponto selecionado do texto.</span></div>
+                <div class="message-variable-buttons">
+                  <button type="button" class="variable-chip" data-insert="{nome}"><span>Nome</span><code>{nome}</code></button>
+                  <button type="button" class="variable-chip" data-insert="{data_ultimo_exame}"><span>Último exame</span><code>{data_ultimo_exame}</code></button>
+                  <button type="button" class="variable-chip" data-insert="{data_consulta}"><span>Data da consulta</span><code>{data_consulta}</code></button>
+                  <button type="button" class="variable-chip" data-insert="{horario_consulta}"><span>Horário</span><code>{horario_consulta}</code></button>
+                </div>
+              </div>
+              <div class="editor-footer"><span id="save-message" class="save-message">Modelo salvo</span><button class="button button-primary" id="save-template" type="button">Salvar modelo</button></div>
+            </section>
+            <div class="message-side-column">
+              <section class="panel message-preview-panel">
+                <div class="panel-heading"><div><h2>Prévia</h2><p>A mensagem preenchida aparece aqui.</p></div><span class="message-preview-icon">◉</span></div>
+                <p class="message-preview-caption" id="message-preview-caption">Exemplo fictício — não será enviado.</p>
+                <div class="message-preview-bubble" id="message-preview" aria-live="polite"></div>
+              </section>
+              <section class="panel message-send-panel">
+                <div class="panel-heading"><div><h2>Preparar envio</h2><p>Selecione um paciente autorizado.</p></div><span class="message-mode" id="message-mode">WhatsApp Web</span></div>
+                <label class="form-field" for="message-patient"><span>Paciente</span><select class="input-control" id="message-patient"><option value="">Selecione um paciente</option></select></label>
+                <label class="form-field hidden" id="message-appointment-field" for="message-appointment"><span>Consulta do lembrete</span><select class="input-control" id="message-appointment"><option value="">Selecione uma consulta</option></select></label>
+                <p class="message-audience-hint" id="message-audience-hint"></p>
+                <p class="message-send-hint" id="message-send-hint"></p>
+                <a class="message-manual-fallback hidden" id="message-manual-fallback" target="_blank" rel="noopener noreferrer">Abrir conversa no WhatsApp</a>
+                <button class="button button-primary message-send-button" id="send-message" type="button" disabled>Abrir WhatsApp para revisar</button>
+              </section>
+            </div>
+          </div>
         </section>
 
         <section class="view" id="view-settings">

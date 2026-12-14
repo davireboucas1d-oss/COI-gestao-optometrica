@@ -63,7 +63,11 @@ before(async () => {
       PORT: String(port),
       APP_PASSWORD: password,
       SESSION_SECRET: secret,
-      DATA_DIR: dataDir
+      DATA_DIR: dataDir,
+      WHATSAPP_ACCESS_TOKEN: "",
+      WHATSAPP_PHONE_NUMBER_ID: "",
+      WHATSAPP_REMINDER_TEMPLATE: "",
+      WHATSAPP_RETURN_TEMPLATE: ""
     },
     stdio: ["ignore", "ignore", "pipe"]
   });
@@ -83,6 +87,8 @@ test("production API requires a same-origin login and starts with no records", a
   const dateHelpers = await fetch(`${origin}/date-utils.js`);
   assert.equal(dateHelpers.status, 200);
   assert.match(await dateHelpers.text(), /addMonthsClamped/);
+  const messageStyles = await fetch(`${origin}/messages.css`);
+  assert.equal(messageStyles.status, 200);
 
   const unauthenticated = await api("/api/state");
   assert.equal(unauthenticated.status, 401);
@@ -138,6 +144,66 @@ test("production API requires a same-origin login and starts with no records", a
     assert.equal(createdResponse.status, 201);
     assert.equal((await createdResponse.json()).correction, correction);
   }
+});
+
+test("messages screen previews templates and sends only with consent", async () => {
+    const indexResponse = await fetch(`${origin}/`);
+    const index = await indexResponse.text();
+    assert.match(index, /id="message-preview"/);
+    assert.match(index, /id="message-patient"/);
+    assert.match(index, /data-insert="\{data_consulta\}"/);
+
+    const lastExamDate = `${new Date().getFullYear() - 2}-01-01`;
+    const patientResponse = await api("/api/patients", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ name: "Paciente Autorizada", phone: "(11) 99999-1234", lastExamDate, returnMonths: 12, whatsappConsent: true })
+    });
+    assert.equal(patientResponse.status, 201);
+    const patient = await patientResponse.json();
+
+    const returnMessage = await api("/api/messages/send", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ patientId: patient.id, templateId: "annual-return" })
+    });
+    assert.equal(returnMessage.status, 200);
+    const returnResult = await returnMessage.json();
+    assert.equal(returnResult.mode, "manual");
+    assert.equal(new URL(returnResult.url).searchParams.get("text"), `Olá, ${patient.name}! Já está na hora de cuidar da sua visão novamente. Seu último exame foi em ${lastExamDate}. Vamos agendar sua revisão? Será um prazer receber você!`);
+
+    const appointmentDate = new Date();
+    const date = `${appointmentDate.getFullYear()}-${String(appointmentDate.getMonth()+1).padStart(2,"0")}-${String(appointmentDate.getDate()).padStart(2,"0")}`;
+    const appointmentResponse = await api("/api/appointments", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ patientId: patient.id, date, time: "17:00", type: "Consulta rápida", status: "confirmed" })
+    });
+    assert.equal(appointmentResponse.status, 201);
+    const appointment = await appointmentResponse.json();
+    const reminderMessage = await api("/api/messages/send", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ patientId: patient.id, templateId: "appointment-reminder", appointmentId: appointment.id })
+    });
+    assert.equal(reminderMessage.status, 200);
+    const reminderResult = await reminderMessage.json();
+    assert.equal(reminderResult.mode, "manual");
+    assert.match(new URL(reminderResult.url).searchParams.get("text"), /17:00/);
+
+    const noConsentResponse = await api("/api/patients", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ name: "Paciente Sem Consentimento", phone: "(11) 99999-4321", lastExamDate, returnMonths: 12, whatsappConsent: false })
+    });
+    assert.equal(noConsentResponse.status, 201);
+    const noConsentPatient = await noConsentResponse.json();
+    const rejectedMessage = await api("/api/messages/send", {
+      method: "POST",
+      headers: { Cookie: `clareza_session=${cookie}` },
+      body: JSON.stringify({ patientId: noConsentPatient.id, templateId: "annual-return" })
+    });
+    assert.equal(rejectedMessage.status, 403);
 });
 
 test("logout invalidates access to protected API routes", async () => {

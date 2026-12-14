@@ -10,7 +10,7 @@ const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
 const STORE_FILE = path.join(DATA_DIR, "clinic.json");
 const MIME_TYPES = {".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml"};
-const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","app.js","date-utils.js"]);
+const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","messages.css","app.js","date-utils.js"]);
 const SESSION_COOKIE = "clareza_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -429,6 +429,33 @@ async function handleApi(request,response,url) {
     if(appointment.status==="cancelled")return json(response,400,{error:"Não é possível enviar lembrete para um horário cancelado."});
     const result=await sendReminder(appointment);
     return json(response,200,{...result,message:result.mode==="manual"?"Revise e envie a mensagem aberta no WhatsApp.":"Lembrete enviado pelo WhatsApp."});
+  }
+  if(pathName==="/api/messages/send"&&method==="POST") {
+    const data=await readBody(request);
+    const patient=store.patients.find(item=>item.id===data.patientId);
+    if(!patient)return json(response,404,{error:"Paciente não encontrado."});
+    if(!patient.whatsappConsent)return json(response,403,{error:"O paciente não autorizou mensagens pelo WhatsApp."});
+    const template=store.templates.find(item=>item.id===data.templateId);
+    if(!template)return json(response,404,{error:"Modelo de mensagem não encontrado."});
+    let appointment=null;
+    if(template.type==="reminder") {
+      appointment=store.appointments.find(item=>item.id===data.appointmentId&&item.patientId===patient.id);
+      if(!appointment)return json(response,400,{error:"Selecione uma consulta deste paciente."});
+      if(appointment.status==="cancelled")return json(response,400,{error:"Não é possível enviar lembrete para uma consulta cancelada."});
+    } else if(template.type==="return") {
+      if(!isReturnDue(patient))return json(response,400,{error:"O prazo recomendado para retorno ainda não foi atingido."});
+    } else {
+      return json(response,400,{error:"Este modelo não pode ser enviado por esta tela."});
+    }
+    if(whatsappConfigured()) {
+      const templateName=template.type==="reminder"?process.env.WHATSAPP_REMINDER_TEMPLATE:process.env.WHATSAPP_RETURN_TEMPLATE;
+      const parameters=template.type==="reminder"?[patient.name,appointment.date,appointment.time]:[patient.name,patient.lastExamDate||"não informado"];
+      await sendCloudTemplate(patient,templateName,parameters);
+      if(template.type==="reminder"){appointment.reminderSentAt=new Date().toISOString();await persist();}
+      return json(response,200,{sent:true,mode:"cloud",message:"Modelo aprovado enviado pelo WhatsApp."});
+    }
+    const text=renderMessage(template.body,patient,appointment);
+    return json(response,200,{sent:false,mode:"manual",url:`https://wa.me/${whatsappNumber(patient.phone)}?text=${encodeURIComponent(text)}`,message:"Revise e envie a mensagem no WhatsApp."});
   }
   const templateMatch=pathName.match(/^\/api\/templates\/([^/]+)$/);
   if(templateMatch&&method==="PUT") {
