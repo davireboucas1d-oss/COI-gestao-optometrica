@@ -1,6 +1,8 @@
 .auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
 .auth-card{width:min(410px,100%);padding:32px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
-.auth-brand{margin:0 0 32px}
+.brand-logo{display:block;width:100%;height:auto;object-fit:contain}
+.sidebar .brand{justify-content:center;margin:1px 5px 32px}
+.auth-brand{width:100%;max-width:290px;justify-content:center;margin:0 auto 32px}
 .auth-card h1{margin:0 0 6px}
 .auth-card .subtitle{margin-bottom:24px}
 .auth-card form{display:grid;gap:14px}
