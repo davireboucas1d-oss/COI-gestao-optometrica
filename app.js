@@ -39,10 +39,9 @@ const activeAppointments = () => state.appointments.filter(item=>item.status!=="
 const todayAppointments = () => activeAppointments().filter(item=>item.date===todayKey()).sort((a,b)=>a.time.localeCompare(b.time));
 const returnInfo = patient => {
   if(!patient.lastExamDate) return {due:null,days:null,status:"Sem exame"};
-  const exam=parseDate(patient.lastExamDate), due=new Date(exam);
-  due.setMonth(due.getMonth()+Number(patient.returnMonths||12));
-  const days=Math.ceil((due-new Date(`${todayKey()}T00:00:00`))/86400000);
-  return {due:dateKey(due),days,status:days<0?"Vencido":days<=30?"Próximo":"Em dia"};
+  const due=addMonthsClamped(patient.lastExamDate,Number(patient.returnMonths||12));
+  const days=daysBetweenDateKeys(todayKey(),due);
+  return {due,days,status:days<0?"Vencido":days<=30?"Próximo":"Em dia"};
 };
 const returnPatients = () => state.patients.map(patient=>({patient,...returnInfo(patient)})).filter(item=>item.days!==null&&item.days<=30).sort((a,b)=>a.days-b.days);
 

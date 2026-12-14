@@ -80,6 +80,10 @@ after(async () => {
 });
 
 test("production API requires a same-origin login and starts with no records", async () => {
+  const dateHelpers = await fetch(`${origin}/date-utils.js`);
+  assert.equal(dateHelpers.status, 200);
+  assert.match(await dateHelpers.text(), /addMonthsClamped/);
+
   const unauthenticated = await api("/api/state");
   assert.equal(unauthenticated.status, 401);
 

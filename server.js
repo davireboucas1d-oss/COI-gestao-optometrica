@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const {addMonthsClamped,daysBetweenDateKeys}=require("./date-utils");
 
 loadEnv();
 const PORT = Number(process.env.PORT || 3000);
@@ -9,7 +10,7 @@ const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
 const STORE_FILE = path.join(DATA_DIR, "clinic.json");
 const MIME_TYPES = {".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml"};
-const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","app.js"]);
+const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","app.js","date-utils.js"]);
 const SESSION_COOKIE = "clareza_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -319,11 +320,10 @@ async function sendReturn(patient) {
   }
   return {sent:false,url:`https://wa.me/${whatsappNumber(patient.phone)}?text=${encodeURIComponent(renderMessage(templateBody("return"),patient))}`,mode:"manual"};
 }
-function addMonths(value,months) { const date=new Date(`${value}T12:00:00`);date.setMonth(date.getMonth()+months);return date; }
 function isReturnDue(patient) {
   if(!patient.lastExamDate)return false;
-  const due=addMonths(patient.lastExamDate,Number(patient.returnMonths||12));
-  const days=(due-new Date(`${dateKey(new Date())}T00:00:00`))/86400000;
+  const due=addMonthsClamped(patient.lastExamDate,Number(patient.returnMonths||12));
+  const days=daysBetweenDateKeys(dateKey(new Date()),due);
   return days<=30;
 }
 async function dispatchAutomaticReminders() {
