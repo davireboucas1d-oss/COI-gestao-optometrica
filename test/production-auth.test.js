@@ -182,6 +182,8 @@ test("production API requires login and migrates existing records to the primary
   assert.deepEqual([...index.matchAll(/<button class="stat-card" type="button" data-view="(agenda|returns)"/g)].map(([, view]) => view), ["agenda", "agenda", "agenda", "returns"]);
   assert.match(index, /id="download-backup"/);
   assert.match(index, /id="restore-backup-file"/);
+  assert.match(index, /id="print-clinical-record"/);
+  assert.match(index, /id="clinical-print-sheet"/);
   const correctionOptions = index.match(/name="correction">([\s\S]*?)<\/select>/)?.[1] || "";
   assert.match(correctionOptions, /<option>Monofocal<\/option>/);
   assert.match(correctionOptions, /<option>Bifocal<\/option>/);

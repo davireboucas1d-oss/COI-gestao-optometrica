@@ -174,6 +174,21 @@ button.stat-card {
   font-size: 12px;
 }
 
+.clinical-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.clinical-print-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#clinical-print-sheet {
+  display: none;
+}
+
 .stat-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(30, 59, 74, .08);
@@ -513,5 +528,100 @@ td {
     transition-duration: .01ms !important;
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body.printing-clinical > :not(#clinical-print-sheet) {
+    display: none !important;
+  }
+
+  #clinical-print-sheet {
+    display: block !important;
+    color: #111;
+    font: 10pt Arial, sans-serif;
+  }
+
+  #clinical-print-sheet .patient-tab-panel {
+    display: block !important;
+    padding: 0;
+  }
+
+  #clinical-print-sheet .clinical-print-header {
+    margin-bottom: 16px;
+    border-bottom: 1px solid #777;
+  }
+
+  #clinical-print-sheet .clinical-print-header p {
+    margin: 0 0 5px;
+  }
+
+  #clinical-print-sheet .clinical-print-header h1 {
+    margin: 8px 0;
+    color: #111;
+    font: 700 18pt Arial, sans-serif;
+  }
+
+  #clinical-print-sheet .clinical-patient-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 8px;
+    border-color: #999;
+    background: #fff;
+  }
+
+  #clinical-print-sheet .clinical-patient-summary span,
+  #clinical-print-sheet .clinical-patient-summary b,
+  #clinical-print-sheet .clinical-section h4,
+  #clinical-print-sheet .clinical-table th,
+  #clinical-print-sheet .clinical-table td {
+    color: #111;
+  }
+
+  #clinical-print-sheet .clinical-section {
+    break-inside: avoid;
+    border-color: #999;
+  }
+
+  #clinical-print-sheet .clinical-tables {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #clinical-print-sheet .clinical-table-wrap {
+    overflow: visible;
+  }
+
+  #clinical-print-sheet .clinical-table,
+  #clinical-print-sheet .prescription-table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #clinical-print-sheet .clinical-table th,
+  #clinical-print-sheet .clinical-table td,
+  #clinical-print-sheet .clinical-table tbody th {
+    border: 1px solid #999;
+    background: #fff;
+  }
+
+  #clinical-print-sheet .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #clinical-print-sheet .form-field {
+    break-inside: avoid;
+  }
+
+  #clinical-print-sheet .clinical-print-value {
+    display: block;
+    min-height: 1.4em;
+    padding: 2px 0;
+    border-bottom: 1px solid #aaa;
+    color: #111;
+    font-size: 9pt;
   }
 }

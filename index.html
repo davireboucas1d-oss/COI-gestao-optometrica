@@ -178,6 +178,7 @@
     </main>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <div id="clinical-print-sheet" aria-hidden="true"></div>
   <dialog class="modal clinical-modal" id="patient-modal">
     <form id="patient-form" method="dialog">
       <div class="modal-header"><div><div class="eyebrow">CADASTRO E PRONTUÁRIO</div><h2 id="patient-modal-title">Novo paciente</h2></div><button type="button" class="modal-close" data-close>×</button></div>
@@ -201,7 +202,7 @@
         </div>
       </section>
       <section class="patient-tab-panel" id="patient-tab-clinical" role="tabpanel">
-        <div class="clinical-toolbar"><div><h3>Prontuário optométrico</h3><p>Preencha os achados do exame por olho. Os registros ficam no histórico do paciente.</p></div><button type="button" class="button button-outline button-small" id="new-clinical-record">＋ Novo exame</button></div>
+        <div class="clinical-toolbar"><div><h3>Prontuário optométrico</h3><p>Preencha os achados do exame por olho. Os registros ficam no histórico do paciente.</p></div><div class="clinical-toolbar-actions"><button type="button" class="button button-outline button-small" id="print-clinical-record">Imprimir planilha</button><button type="button" class="button button-outline button-small" id="new-clinical-record">＋ Novo exame</button></div></div>
         <label class="form-field clinical-record-picker"><span>Consultar exame anterior</span><select class="input-control" id="clinical-record-select"></select></label>
         <div class="clinical-patient-summary" id="clinical-patient-summary"></div>
         <div class="form-grid clinical-form-grid">

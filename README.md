@@ -52,6 +52,7 @@ Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente eleg�
 - Cadastro/edição de pacientes, telefone com máscara, histórico de exames, dados optométricos, queixas, observações e consentimento para mensagens.
 - Exclusão de pacientes e agendamentos com confirmação; ao excluir um paciente, seus prontuários e agendamentos vinculados também são removidos.
 - Cadastro em duas abas: dados do paciente e prontuário optométrico detalhado, com acuidade, lensometria, motilidade, reflexos, exames oculares e prescrição. Exames detalhados ficam no histórico e podem ser revistos ou atualizados.
+- Atalho para imprimir a planilha do prontuário optométrico com os dados do exame selecionado.
 - Agenda diária e semanal, atendimentos de 15, 30 ou 40 minutos, horários em intervalos de 15 minutos e bloqueio de sobreposição; o status permite confirmar ou cancelar, e a edição permite remarcar.
 - Retornos calculados a partir do prazo individual de 6 ou 12 meses, com destaque para os próximos 30 dias e exames vencidos.
 - Modelos editáveis com `{nome}`, `{data_ultimo_exame}`, `{data_consulta}` e `{horario_consulta}`.

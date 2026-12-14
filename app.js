@@ -239,6 +239,34 @@ function setClinicalRecord(record=null,patient=null) {
   form.elements.patientAcknowledged.checked=Boolean(record?.patientAcknowledged);
   if(!record&&patient?.lastExamDate)form.elements.clinicalDate.value=todayKey();
 }
+function printClinicalRecord() {
+  const form=$("#patient-form"),panel=$("#patient-tab-clinical").cloneNode(true);
+  panel.removeAttribute("id");
+  panel.querySelector(".clinical-toolbar")?.remove();
+  panel.querySelector(".clinical-record-picker")?.remove();
+  panel.querySelectorAll("input,textarea,select").forEach(control=>{
+    const value=document.createElement("span");
+    value.className="clinical-print-value";
+    const text=control.type==="checkbox"?(control.checked?"Sim":"Não"):control.tagName==="SELECT"?(control.value?control.selectedOptions[0]?.textContent:""):control.type==="date"&&control.value?fmtDate(control.value):control.value;
+    value.textContent=String(text||"—");
+    control.replaceWith(value);
+  });
+  panel.querySelectorAll("[id]").forEach(element=>element.removeAttribute("id"));
+  const header=document.createElement("header");
+  header.className="clinical-print-header";
+  const clinic=document.createElement("p");clinic.textContent=state.settings.clinicName||"Clareza";
+  const title=document.createElement("h1");title.textContent="Prontuário optométrico";
+  const patient=document.createElement("p");patient.textContent=`Paciente: ${form.elements.name.value.trim()||"Não informado"}`;
+  const date=document.createElement("p");date.textContent=`Data do exame: ${form.elements.clinicalDate.value?fmtDate(form.elements.clinicalDate.value):"Não informada"}`;
+  header.append(clinic,title,patient,date);
+  panel.prepend(header);
+  const sheet=$("#clinical-print-sheet");
+  sheet.replaceChildren(panel);
+  document.body.classList.add("printing-clinical");
+  const cleanup=()=>{document.body.classList.remove("printing-clinical");sheet.replaceChildren();};
+  window.addEventListener("afterprint",cleanup,{once:true});
+  requestAnimationFrame(()=>window.print());
+}
 function selectClinicalRecord(patient=null,recordId="") {
   const records=(patient?.optometryRecords||[]).slice().sort((a,b)=>b.clinicalDate.localeCompare(a.clinicalDate));
   const select=$("#clinical-record-select");
@@ -444,6 +472,7 @@ $("#settings-form").addEventListener("submit",saveSettings);
 $("#download-backup").addEventListener("click",downloadBackup);
 $("#restore-backup-trigger").addEventListener("click",()=>$("#restore-backup-file").click());
 $("#restore-backup-file").addEventListener("change",restoreBackup);
+$("#print-clinical-record").addEventListener("click",printClinicalRecord);
 $("#patient-form").addEventListener("submit",savePatient);
 $("#clinical-record-select").addEventListener("change",event=>{const patient=patientFor($("#patient-form").elements.id.value);setClinicalRecord((patient?.optometryRecords||[]).find(record=>record.id===event.target.value)||null,patient);});
 $("#patient-form").addEventListener("input",event=>{if(["name","birthDate","phone","lastExamDate"].includes(event.target.name))updateClinicalPatientSummary(patientFor($("#patient-form").elements.id.value));});
