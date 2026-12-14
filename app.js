@@ -361,6 +361,32 @@ async function saveSettings(event) {
     state.settings=saved;renderAll();toast("Configurações salvas.");
   } catch(error) { toast(error.message,true); }
 }
+async function downloadBackup() {
+  try {
+    const data=await request("/api/state");
+    const backup={format:"clareza-backup-v1",exportedAt:new Date().toISOString(),...data};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
+    const link=document.createElement("a");
+    link.href=url;link.download=`clareza-backup-${todayKey()}.json`;document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast("Backup baixado. Guarde o arquivo em local seguro.");
+  } catch(error) { toast(error.message,true); }
+}
+async function restoreBackup(event) {
+  const input=event.currentTarget,file=input.files?.[0];
+  if(!file)return;
+  try {
+    if(file.size>25_000_000)throw new Error("O arquivo de backup deve ter até 25 MB.");
+    const backup=JSON.parse(await file.text());
+    if(!Array.isArray(backup?.patients)||!Array.isArray(backup?.appointments)||!Array.isArray(backup?.templates))throw new Error("Este arquivo não parece ser um backup Clareza válido.");
+    const confirmed=window.confirm(`Restaurar ${backup.patients.length} paciente(s) e ${backup.appointments.length} agendamento(s)? Isso substituirá todos os dados da conta atual.`);
+    if(!confirmed)return;
+    const result=await request("/api/state/restore",{method:"POST",body:JSON.stringify(backup)});
+    await loadState();
+    toast(`Backup restaurado: ${result.patients} paciente(s) e ${result.appointments} agendamento(s).`);
+  } catch(error) { toast(error.message,true); }
+  finally { input.value=""; }
+}
 async function sendReturn(patientId) {
   const patient=patientFor(patientId);if(!patient)return;
   const popup=window.open("about:blank","_blank");
@@ -415,6 +441,9 @@ document.addEventListener("click",async event=>{
   if(target.classList.contains("variable-chip")){const field=$("#template-body"),variable=target.dataset.insert,start=field.selectionStart,end=field.selectionEnd;field.setRangeText(variable,start,end,"end");field.focus();renderMessagePreview();}
 });
 $("#settings-form").addEventListener("submit",saveSettings);
+$("#download-backup").addEventListener("click",downloadBackup);
+$("#restore-backup-trigger").addEventListener("click",()=>$("#restore-backup-file").click());
+$("#restore-backup-file").addEventListener("change",restoreBackup);
 $("#patient-form").addEventListener("submit",savePatient);
 $("#clinical-record-select").addEventListener("change",event=>{const patient=patientFor($("#patient-form").elements.id.value);setClinicalRecord((patient?.optometryRecords||[]).find(record=>record.id===event.target.value)||null,patient);});
 $("#patient-form").addEventListener("input",event=>{if(["name","birthDate","phone","lastExamDate"].includes(event.target.name))updateClinicalPatientSummary(patientFor($("#patient-form").elements.id.value));});

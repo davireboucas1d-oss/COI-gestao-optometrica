@@ -237,10 +237,10 @@ function passwordMatches(password,expectedPassword) {
   const expected=crypto.scryptSync(expectedPassword,process.env.SESSION_SECRET,64);
   return crypto.timingSafeEqual(actual,expected);
 }
-function readBody(request) {
+function readBody(request,maxBytes=1_000_000) {
   return new Promise((resolve,reject)=>{
     let body="",size=0;
-    request.on("data",chunk=>{size+=chunk.length;if(size>1_000_000){reject(Object.assign(new Error("Requisição muito grande."),{status:413}));request.destroy();return;}body+=chunk;});
+    request.on("data",chunk=>{size+=chunk.length;if(size>maxBytes){reject(Object.assign(new Error("Requisição muito grande."),{status:413}));request.destroy();return;}body+=chunk;});
     request.on("end",()=>{try{resolve(body?JSON.parse(body):{});}catch{reject(Object.assign(new Error("JSON inválido."),{status:400}));}});
     request.on("error",reject);
   });
@@ -329,6 +329,50 @@ function validateAppointment(data,existingId) {
     if(collision)throw Object.assign(new Error(`Horário ocupado: já existe um atendimento às ${collision.time}.`),{status:409});
   }
   return {patientId:data.patientId,date:data.date,time:data.time,type:data.type,status:data.status||"pending",notes:String(data.notes||"").slice(0,2000)};
+}
+function validateBackup(data) {
+  if(!data||typeof data!=="object"||Array.isArray(data))throw Object.assign(new Error("Arquivo de backup inválido."),{status:400});
+  if(data.format&&data.format!=="clareza-backup-v1")throw Object.assign(new Error("Formato de backup não reconhecido."),{status:400});
+  if(!Array.isArray(data.patients)||!Array.isArray(data.appointments)||!Array.isArray(data.templates)||!data.settings||typeof data.settings!=="object")throw Object.assign(new Error("O backup precisa conter pacientes, agenda, modelos e configurações."),{status:400});
+  if(data.patients.length>5000||data.appointments.length>50000||data.templates.length>100)throw Object.assign(new Error("O backup excede os limites deste sistema."),{status:400});
+  const patientIds=new Set();
+  const patients=data.patients.map((patient,index)=>{
+    const patientId=String(patient?.id||"").trim();
+    if(!patientId||patientId.length>80||patientIds.has(patientId))throw Object.assign(new Error(`Confira o identificador do paciente ${index+1}.`),{status:400});
+    patientIds.add(patientId);
+    const restored={id:patientId,...validatePatient(patient)};
+    for(const key of ["createdAt","updatedAt"])if(typeof patient[key]==="string"&&patient[key].length<=40&&!Number.isNaN(Date.parse(patient[key])))restored[key]=patient[key];
+    return restored;
+  });
+  const previousPatients=store.patients,previousAppointments=store.appointments;
+  let appointments;
+  try {
+    store.patients=patients;
+    store.appointments=[];
+    const appointmentIds=new Set();
+    appointments=data.appointments.map((appointment,index)=>{
+      const appointmentId=String(appointment?.id||"").trim();
+      if(!appointmentId||appointmentId.length>80||appointmentIds.has(appointmentId))throw Object.assign(new Error(`Confira o identificador do agendamento ${index+1}.`),{status:400});
+      appointmentIds.add(appointmentId);
+      const restored={id:appointmentId,...validateAppointment(appointment)};
+      for(const key of ["createdAt","reminderSentAt","reminderAttemptedAt"])if(typeof appointment[key]==="string"&&appointment[key].length<=40&&!Number.isNaN(Date.parse(appointment[key])))restored[key]=appointment[key];
+      store.appointments.push(restored);
+      return restored;
+    });
+  } finally {
+    store.patients=previousPatients;
+    store.appointments=previousAppointments;
+  }
+  const templateIds=new Set();
+  const templates=data.templates.map((template,index)=>{
+    const templateId=String(template?.id||"").trim(),name=String(template?.name||"").trim(),body=String(template?.body||"").trim();
+    if(!templateId||templateId.length>80||templateIds.has(templateId)||!["reminder","return"].includes(template.type)||!name||name.length>60||!body||body.length>2000)throw Object.assign(new Error(`Confira o modelo de mensagem ${index+1}.`),{status:400});
+    templateIds.add(templateId);
+    const restored={id:templateId,type:template.type,name,body};
+    if(typeof template.updatedAt==="string"&&template.updatedAt.length<=40&&!Number.isNaN(Date.parse(template.updatedAt)))restored.updatedAt=template.updatedAt;
+    return restored;
+  });
+  return {patients,appointments,templates,settings:validateSettings(data.settings)};
 }
 function whatsappConfigured() {
   const numbers=store?.settings?.whatsappNumbers||[];
@@ -428,6 +472,14 @@ async function handleApi(request,response,url) {
   if(pathName==="/api/health"&&method==="GET")return json(response,200,{ok:true});
   if(process.env.NODE_ENV==="production"&&!hasValidSession(request))return json(response,401,{error:"Autenticação necessária."});
   if(pathName==="/api/state"&&method==="GET")return json(response,200,{patients:store.patients,appointments:store.appointments,templates:store.templates,settings:store.settings,whatsappConfigured:whatsappConfigured()});
+  if(pathName==="/api/state/restore"&&method==="POST") {
+    const backup=validateBackup(await readBody(request,25_000_000));
+    const previous={patients:store.patients,appointments:store.appointments,templates:store.templates,settings:store.settings,settingsUpdatedAt:store.settingsUpdatedAt};
+    store.patients=backup.patients;store.appointments=backup.appointments;store.templates=backup.templates;store.settings=backup.settings;store.settingsUpdatedAt=new Date().toISOString();
+    try { await persist(); }
+    catch(error) { Object.assign(store,previous);throw error; }
+    return json(response,200,{restored:true,patients:backup.patients.length,appointments:backup.appointments.length,templates:backup.templates.length});
+  }
   if(pathName==="/api/settings"&&method==="PUT") {
     store.settings=validateSettings(await readBody(request));
     store.settingsUpdatedAt=new Date().toISOString();

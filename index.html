@@ -156,6 +156,16 @@
             </section>
             <aside class="settings-note"><span class="tip-icon">✳</span><h3>Seu espaço,<br>do seu jeito.</h3><p>Atualize seu nome e as informações da clínica sempre que precisar. As alterações aparecem imediatamente no painel.</p></aside>
           </div>
+          <section class="panel backup-panel" aria-labelledby="backup-heading">
+            <div class="panel-heading"><div><h2 id="backup-heading">Backup dos dados</h2><p>Baixe ou restaure os dados desta conta.</p></div></div>
+            <div class="backup-actions">
+              <button class="button button-outline" id="download-backup" type="button">Baixar backup</button>
+              <button class="button button-soft" id="restore-backup-trigger" type="button">Restaurar backup</button>
+              <input class="hidden" id="restore-backup-file" type="file" accept=".json,application/json">
+            </div>
+            <p class="backup-warning">No plano Free do Render, os arquivos do servidor podem sumir após um deploy ou reinício. Baixe um backup antes de atualizar. O arquivo contém dados pessoais e clínicos: mantenha-o em local seguro e não o compartilhe.</p>
+            <p class="backup-warning">Restaurar substitui os dados da conta conectada. Faça isso somente com um backup válido e na conta correta.</p>
+          </section>
         </section>
       </div>
       <nav class="mobile-tab-bar" id="mobile-tab-bar" aria-label="Navegação rápida">

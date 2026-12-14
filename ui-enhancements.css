@@ -158,6 +158,22 @@ button.stat-card {
   cursor: pointer;
 }
 
+.backup-panel {
+  margin-top: 16px;
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.backup-warning {
+  margin: 14px 0 0;
+  color: #78878e;
+  font-size: 12px;
+}
+
 .stat-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(30, 59, 74, .08);

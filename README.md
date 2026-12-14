@@ -28,6 +28,8 @@ Em **Configurações**, você pode cadastrar até 10 linhas da clínica (a lista
 
 O mesmo menu salva o e-mail de contato da clínica e o mostra no perfil lateral. Esse campo é informativo; o envio de e-mails a pacientes exige configurar um provedor de e-mail e cadastrar os e-mails dos pacientes.
 
+Em **Configurações > Backup dos dados**, baixe um arquivo antes de atualizar o serviço. No Render Free, os arquivos locais podem ser apagados em deploys ou reinícios; depois, restaure o backup na mesma conta. Cada conta tem seu próprio backup, e os arquivos contêm dados pessoais e clínicos: mantenha-os privados.
+
 ## WhatsApp
 
 Configure no `.env`:
@@ -85,5 +87,5 @@ Antes de enviar código ao GitHub, confirme que `.env` e `data/` permanecem fora
 
 ## Importante antes de usar em produção
 
-O login de produção protege o acesso básico e separa os dados das duas contas, mas não torna o sistema pronto para uso clínico nem comprova conformidade com a LGPD. O armazenamento continua sendo um arquivo JSON por conta; não há autorização por função, trilha de auditoria, recuperação de senha ou rotina de backup/restauração. Antes de registrar dados reais, faça uma revisão profissional de segurança e privacidade, defina retenção e backups testados e avalie controles adicionais apropriados à clínica. Mantenha tokens fora do código e do navegador.
+O login de produção protege o acesso básico e separa os dados das duas contas, mas não torna o sistema pronto para uso clínico nem comprova conformidade com a LGPD. O armazenamento continua sendo um arquivo JSON por conta; backups e restaurações são manuais, e não há autorização por função, trilha de auditoria ou recuperação de senha. Antes de registrar dados reais, faça uma revisão profissional de segurança e privacidade, defina retenção e backups testados e avalie controles adicionais apropriados à clínica. Mantenha tokens fora do código e do navegador.
 "# COI-gestao-optometrica" 

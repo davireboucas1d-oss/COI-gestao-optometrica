@@ -154,6 +154,24 @@ test("production API requires login and migrates existing records to the primary
   assert.deepEqual(state.appointments, []);
   assert.equal(fs.existsSync(path.join(dataDir, "clinic.json")), true);
   assert.equal(fs.existsSync(path.join(dataDir, "workspaces", "primary", "clinic.json")), true);
+  const restore = await api("/api/state/restore", {
+    method: "POST",
+    headers: { Cookie: `clareza_session=${cookie}` },
+    body: JSON.stringify(state)
+  });
+  assert.equal(restore.status, 200);
+  assert.deepEqual(await restore.json(), { restored: true, patients: 1, appointments: 0, templates: 2 });
+  const invalidRestore = await api("/api/state/restore", {
+    method: "POST",
+    headers: { Cookie: `clareza_session=${cookie}` },
+    body: JSON.stringify({
+      ...state,
+      appointments: [{ id: "invalid-appointment", patientId: "missing-patient", date: "2026-12-14", time: "09:00", type: "Consulta optométrica", status: "confirmed" }]
+    })
+  });
+  assert.equal(invalidRestore.status, 400);
+  const stateAfterInvalidRestore = await api("/api/state", { headers: { Cookie: `clareza_session=${cookie}` } });
+  assert.deepEqual((await stateAfterInvalidRestore.json()).patients.map(patient => patient.id), ["legacy-patient"]);
 
   const indexResponse = await fetch(`${origin}/`);
   const index = await indexResponse.text();
@@ -162,6 +180,8 @@ test("production API requires login and migrates existing records to the primary
   assert.match(index, /id="mobile-tab-bar"/);
   assert.match(index, /id="sidebar-backdrop"/);
   assert.deepEqual([...index.matchAll(/<button class="stat-card" type="button" data-view="(agenda|returns)"/g)].map(([, view]) => view), ["agenda", "agenda", "agenda", "returns"]);
+  assert.match(index, /id="download-backup"/);
+  assert.match(index, /id="restore-backup-file"/);
   const correctionOptions = index.match(/name="correction">([\s\S]*?)<\/select>/)?.[1] || "";
   assert.match(correctionOptions, /<option>Monofocal<\/option>/);
   assert.match(correctionOptions, /<option>Bifocal<\/option>/);
