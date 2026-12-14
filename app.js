@@ -201,11 +201,19 @@ function renderMessagePanel() {
   renderMessagePreview();
 }
 
+function setMobileMenu(open) {
+  $("#sidebar").classList.toggle("open",open);
+  $("#sidebar-backdrop").classList.toggle("open",open);
+  document.body.classList.toggle("menu-open",open);
+  $("#mobile-menu").setAttribute("aria-expanded",String(open));
+  $("#mobile-nav-menu").setAttribute("aria-expanded",String(open));
+}
+function toggleMobileMenu() { setMobileMenu(!$("#sidebar").classList.contains("open")); }
 function showView(name) {
   $$(".view").forEach(view=>view.classList.toggle("active",view.id===`view-${name}`));
   $$(".nav-link").forEach(link=>link.classList.toggle("active",link.dataset.view===name));
   $("#breadcrumb-current").textContent=({dashboard:"Visão geral",patients:"Pacientes",agenda:"Agenda",returns:"Retornos",messages:"Mensagens",settings:"Configurações"})[name]||"Visão geral";
-  $("#sidebar").classList.remove("open");
+  setMobileMenu(false);
   if(name==="agenda")renderAgenda();if(name==="patients")renderPatients();if(name==="returns")renderReturns();
 }
 function showPatientTab(name) {
@@ -420,7 +428,10 @@ $("#message-appointment").addEventListener("change",renderMessagePreview);
 $("#appointment-form").elements.date.addEventListener("change",event=>fillTimeOptions(event.target.value,$("#appointment-form").elements.id.value));
 $("#appointment-form").elements.type.addEventListener("change",()=>fillTimeOptions($("#appointment-form").elements.date.value,$("#appointment-form").elements.id.value));
 $("#patient-form").elements.phone.addEventListener("input",event=>{const digits=event.target.value.replace(/\D/g,"").slice(0,11);event.target.value=digits.length>10?`(${digits.slice(0,2)}) ${digits.slice(2,7)}-${digits.slice(7)}`:digits.length>6?`(${digits.slice(0,2)}) ${digits.slice(2,6)}-${digits.slice(6)}`:digits.length>2?`(${digits.slice(0,2)}) ${digits.slice(2)}`:digits;});
-$("#mobile-menu").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#mobile-menu").addEventListener("click",toggleMobileMenu);
+$("#mobile-nav-menu").addEventListener("click",toggleMobileMenu);
+$("#sidebar-backdrop").addEventListener("click",()=>setMobileMenu(false));
+document.addEventListener("keydown",event=>{if(event.key==="Escape")setMobileMenu(false);});
 async function initializeApp() {
   try {
     const session=await request("/api/auth/session");

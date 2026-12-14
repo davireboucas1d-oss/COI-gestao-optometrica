@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./clinical.css">
   <link rel="stylesheet" href="./auth.css">
   <link rel="stylesheet" href="./messages.css">
+  <link rel="stylesheet" href="./ui-enhancements.css">
 </head>
 <body>
   <main class="auth-screen hidden" id="auth-screen">
@@ -49,16 +50,17 @@
         <div class="profile-row"><div class="avatar avatar-teal" id="profile-avatar">R</div><div class="profile-copy"><b id="profile-name">Renato</b><small id="profile-role">Optometrista</small><small id="profile-email" class="hidden"></small></div></div>
       </div>
     </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Fechar menu"></button>
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobile-menu" aria-label="Abrir menu">☰</button>
+        <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="breadcrumb">Clínica <span>/</span> <b id="breadcrumb-current">Visão geral</b></div>
         <div class="topbar-actions"><span class="today-label" id="today-label"></span><button class="auth-logout hidden" id="logout-button" type="button">Sair</button><button class="icon-button notification-button" aria-label="Notificações">♧<i></i></button><div class="avatar avatar-teal top-avatar" id="top-avatar">R</div></div>
       </header>
       <div class="page-content">
         <section class="view active" id="view-dashboard">
-          <div class="welcome-row"><div><div class="eyebrow" id="welcome-eyebrow"><span class="eyebrow-dot"></span> SUA CLÍNICA EM FOCO</div><h1>Bom dia, <span id="welcome-name">Renato</span> <span class="wave">✳</span></h1><p class="subtitle">Um novo dia para cuidar de quem confia a visão a você.</p></div><button class="button button-primary" data-action="new-appointment"><span>＋</span> Novo agendamento</button></div>
+          <div class="welcome-row"><div><div class="eyebrow" id="welcome-eyebrow"><span class="eyebrow-dot"></span> SUA CLÍNICA EM FOCO</div><h1>Bom dia, <span id="welcome-name">Renato</span> <span class="wave">✳</span></h1><p class="subtitle">Um novo dia para cuidar de quem confia a visão a você.</p></div><div class="welcome-actions"><button class="button button-outline" data-action="new-patient"><span>＋</span> Novo paciente</button><button class="button button-primary" data-action="new-appointment"><span>＋</span> Novo agendamento</button></div></div>
           <div class="stats-grid">
             <article class="stat-card"><div class="stat-top"><span>Consultas hoje</span><span class="stat-icon mint">▦</span></div><div class="stat-number" id="stat-appointments">0</div><div class="stat-foot"><span class="stat-note">na agenda de hoje</span><span class="stat-arrow">↗</span></div></article>
             <article class="stat-card"><div class="stat-top"><span>Aguardando confirmação</span><span class="stat-icon peach">◉</span></div><div class="stat-number" id="stat-pending">0</div><div class="stat-foot"><span class="stat-note">via WhatsApp</span><span class="stat-arrow peach-text">●</span></div></article>
@@ -156,6 +158,13 @@
           </div>
         </section>
       </div>
+      <nav class="mobile-tab-bar" id="mobile-tab-bar" aria-label="Navegação rápida">
+        <button class="nav-link" type="button" data-view="dashboard"><span class="nav-icon">⌂</span><span>Início</span></button>
+        <button class="nav-link" type="button" data-view="agenda"><span class="nav-icon">▦</span><span>Agenda</span></button>
+        <button class="nav-link" type="button" data-view="patients"><span class="nav-icon">♙</span><span>Pacientes</span></button>
+        <button class="nav-link" type="button" data-view="returns"><span class="nav-icon">◷</span><span>Retornos</span></button>
+        <button class="mobile-tab-menu" id="mobile-nav-menu" type="button" aria-controls="sidebar" aria-expanded="false"><span class="nav-icon">☰</span><span>Mais</span></button>
+      </nav>
     </main>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>

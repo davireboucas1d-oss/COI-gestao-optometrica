@@ -54,6 +54,7 @@ Na tela **Mensagens**, a prévia usa dados fictícios até que um paciente eleg�
 - Retornos calculados a partir do prazo individual de 6 ou 12 meses, com destaque para os próximos 30 dias e exames vencidos.
 - Modelos editáveis com `{nome}`, `{data_ultimo_exame}`, `{data_consulta}` e `{horario_consulta}`.
 - Painel com agenda do dia, confirmações, disponibilidade e pacientes prioritários.
+- Navegação rápida no celular, menu lateral com fechamento por toque fora/tecla Esc e atalhos para novo paciente e agendamento.
 - Menu **Configurações** para alterar o nome da clínica, o nome profissional e a profissão diretamente no sistema.
 - E-mail de contato validado e salvo nas configurações do perfil.
 - Cadastro de até 10 números de WhatsApp da clínica, com escolha da linha principal e ID opcional do telefone na Meta.

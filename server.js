@@ -12,7 +12,7 @@ const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : pat
 const STORE_FILE = path.join(DATA_DIR, "clinic.json");
 const WORKSPACES_DIR = path.join(DATA_DIR, "workspaces");
 const MIME_TYPES = {".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",".jpeg":"image/jpeg"};
-const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","messages.css","app.js","date-utils.js","coi-logo.jpeg"]);
+const PUBLIC_FILES = new Set(["index.html","styles.css","settings.css","clinical.css","auth.css","messages.css","ui-enhancements.css","app.js","date-utils.js","coi-logo.jpeg"]);
 const SESSION_COOKIE = "clareza_session";
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;

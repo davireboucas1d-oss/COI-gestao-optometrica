@@ -109,6 +109,8 @@ test("production API requires login and migrates existing records to the primary
   assert.match(await dateHelpers.text(), /addMonthsClamped/);
   const messageStyles = await fetch(`${origin}/messages.css`);
   assert.equal(messageStyles.status, 200);
+  const uiStyles = await fetch(`${origin}/ui-enhancements.css`);
+  assert.equal(uiStyles.status, 200);
   const logo = await fetch(`${origin}/coi-logo.jpeg`);
   assert.equal(logo.status, 200);
   assert.match(logo.headers.get("content-type"), /image\/jpeg/);
@@ -157,6 +159,8 @@ test("production API requires login and migrates existing records to the primary
   const index = await indexResponse.text();
   assert.match(index, /name="username"/);
   assert.equal((index.match(/class="brand-logo"/g) || []).length, 2);
+  assert.match(index, /id="mobile-tab-bar"/);
+  assert.match(index, /id="sidebar-backdrop"/);
   const correctionOptions = index.match(/name="correction">([\s\S]*?)<\/select>/)?.[1] || "";
   assert.match(correctionOptions, /<option>Monofocal<\/option>/);
   assert.match(correctionOptions, /<option>Bifocal<\/option>/);
